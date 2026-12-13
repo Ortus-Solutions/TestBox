@@ -51,6 +51,18 @@ component extends="testbox.system.BaseSpec" {
 				expect( options.cobertura.XMLOutputPath ).toBe( "" );
 				expect( options.lcov.outputPath ).toBe( "" );
 				expect( options.isBatched ).toBeFalse();
+				expect( options.generator ).toBe( "" );
+			} );
+
+			it( "loads the generator named by the generator option", function(){
+				var model = new system.coverage.CoverageService( {
+					"enabled"   : true,
+					"generator" : "testbox.system.coverage.data.CoverageGenerator"
+				} );
+
+				expect( model.getCoverageGenerator() ).toBeInstanceOf( "testbox.system.coverage.data.CoverageGenerator" );
+				// The abstract generator cannot capture, so coverage turns itself off
+				expect( model.getCoverageEnabled() ).toBeFalse();
 			} );
 
 			describe( "enabled coverage, disabled coverage batching", function(){

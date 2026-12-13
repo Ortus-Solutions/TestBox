@@ -9,6 +9,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- The new coverage option `generator` is the class path of the `CoverageGenerator` to use, instead of the one TestBox detects. It lets a project plug in its own coverage provider.
+- A coverage provider for Lucee that reads the [lucee-coverage](https://github.com/xdecock/lucee-coverage) line recorder (`CoverageGeneratorLuceeCoverage`), loaded as a `-javaagent` or as an OSGi bundle, an alternative to FusionReactor. Select it with the `generator` option.
+
 ## [7.3.0] - 2026-12-16
 
 ### Added
