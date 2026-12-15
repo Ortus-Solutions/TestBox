@@ -9,9 +9,9 @@
 		"update": "npx --yes npm-check-updates --upgrade --target minor && npm install && node build.mjs"
 	},
 	"dependencies": {
-		"alpinejs": "3.17.4",
-		"bootstrap": "5.3.8",
-		"bootstrap-icons": "1.13.1",
+		"alpinejs": "3.17.6",
+		"bootstrap": "5.3.9",
+		"bootstrap-icons": "1.13.2",
 		"prismjs": "1.30.0"
 	}
 }
