@@ -72,7 +72,7 @@ jobs:
       - name: Debug Coverage
         if: ${{ always() && startsWith( matrix.cfengine, 'boxlang' ) }}
         run: |
-          curl -s "http://localhost:49616/tests/runner.cfm?coverageEnabled=true&reporter=text&directory=tests.specs.coverage" | tail -25
+          curl -s "http://localhost:49616/tests/runner.cfm?reporter=text&directory=tests.specs.coverage" | tail -25
           ls -R tests/results/coverage || true
 
       - name: Code Coverage Summary
@@ -107,7 +107,7 @@ jobs:
         uses: EnricoMi/publish-unit-test-result-action@v2
         if: always()
         with:
-          junit_files: tests/results/**/*.xml
+          junit_files: tests/results/test-results*.xml
           check_name: "${{ matrix.cfengine }} ${{ matrix.jdkVersion }} fullNull=${{ matrix.fullNull }} Test Results"
 
       - name: Upload Test Results Artifacts

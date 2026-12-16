@@ -37,7 +37,7 @@ component accessors=true {
 		var countAttrs = "lines-covered=""#stats.covered#"" lines-valid=""#stats.valid#""";
 		emit( "<coverage #rateAttrs# #countAttrs# complexity=""0"" version=""1.0"">" );
 		emit( "<sources>" );
-		emit( "<source>#xmlFormat( getSourceRoot() )#</source>" );
+		emit( "<source>#xmlFormat( len( getSourceRoot() ) ? getSourceRoot() : "." )#</source>" );
 		emit( "</sources>" );
 		emit( "<packages>" );
 		writePackages( qryCoverageData );
@@ -106,13 +106,23 @@ component accessors=true {
 		var rate     = "line-rate=""#toRate( arguments.row.percCoverage )#"" branch-rate=""0""";
 
 		emit( "<class #attrs# #rate# complexity=""0"">" );
-		emit( "<methods/>" );
-		emit( "<lines>" );
-
+		var lines = [];
 		for ( var entry in sortedLines( arguments.row.lineData ) ) {
-			emit( "<line number=""#entry.line#"" hits=""#entry.hits#"" branch=""false""/>" );
+			arrayAppend( lines, "<line number=""#entry.line#"" hits=""#entry.hits#"" branch=""false""/>" );
 		}
 
+		// One method per file keeps consumers that expect methods happy
+		emit( "<methods>" );
+		if ( arrayLen( lines ) ) {
+			emit( "<method name=""file"" signature=""()"" #rate# complexity=""0"">" );
+			emit( "<lines>" );
+			emitAll( lines );
+			emit( "</lines>" );
+			emit( "</method>" );
+		}
+		emit( "</methods>" );
+		emit( "<lines>" );
+		emitAll( lines );
 		emit( "</lines>" );
 		emit( "</class>" );
 	}
@@ -210,6 +220,12 @@ component accessors=true {
 	/**
 	 * Add a line to the document
 	 */
+	private function emitAll( required array texts ){
+		for ( var text in arguments.texts ) {
+			emit( text );
+		}
+	}
+
 	private function emit( required string text ){
 		arrayAppend( variables.out, arguments.text );
 	}
