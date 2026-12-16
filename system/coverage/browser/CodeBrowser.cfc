@@ -140,9 +140,9 @@ component accessors=true {
 	 * Group coverage rows by folder, with a covered and valid roll up for each folder.
 	 * Folders sort by name, the root folder first, and files sort by lowest coverage first.
 	 *
-	 * @qryCoverageData The coverage query
+	 * Each group is a struct of folder, files, covered, valid, percent and tone.
 	 *
-	 * @return An array of { folder, files, covered, valid, percent, tone }
+	 * @qryCoverageData The coverage query
 	 */
 	array function groupByFolder( required query qryCoverageData ){
 		var byFolder = {};
@@ -224,7 +224,11 @@ component accessors=true {
 	 * @relativeFilePath The file path
 	 */
 	string function languageFor( required string relativeFilePath ){
-		return listFindNoCase( "bx,bxs,bxm", listLast( arguments.relativeFilePath, "." ) ) ? "boxlang" : "cfscript";
+		var extension = listLast( arguments.relativeFilePath, "." );
+		if ( listFindNoCase( "bx,bxs,bxm", extension ) ) {
+			return "boxlang";
+		}
+		return "cfscript";
 	}
 
 	/**
@@ -268,7 +272,8 @@ component accessors=true {
 	 * @mime The mime type
 	 */
 	string function dataURI( required string path, string mime = "image/svg+xml" ){
-		return "data:#arguments.mime#;base64,#toBase64( fileReadBinary( variables.ASSETS_DIR & "/" & arguments.path ) )#";
+		var bytes = fileReadBinary( variables.ASSETS_DIR & "/" & arguments.path );
+		return "data:#arguments.mime#;base64,#toBase64( bytes )#";
 	}
 
 	/**
@@ -277,7 +282,12 @@ component accessors=true {
 	 * @json The JSON string
 	 */
 	string function scriptSafe( required string json ){
-		return replace( arguments.json, "</", "<\/", "all" );
+		return replace(
+			arguments.json,
+			"</",
+			"<\/",
+			"all"
+		);
 	}
 
 }
