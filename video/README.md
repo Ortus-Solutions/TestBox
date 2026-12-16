@@ -65,7 +65,7 @@ The result is `out/BoxLang-Code-Coverage-Trailer.mp4`, plus `out/BoxLang-Code-Co
 
 ## Pronunciation
 
-Each scene has `text` (captions and on-screen wording) and an optional `say` (what Kokoro speaks). Use `say` to respell words the voice gets wrong, for example `Box Lang`, `Code Pro-filer` and `Git Lab`.
+Each scene has `text` (captions and on-screen wording) and an optional `say` (what Kokoro speaks). Use `say` to respell words the voice gets wrong, for example `Boxlang`, `Code Pro-filer` and `Git Lab`.
 
 ## Music
 
