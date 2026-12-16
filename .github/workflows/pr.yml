@@ -1,12 +1,6 @@
 name: Pull Requests
 
 on:
-  push:
-    branches-ignore:
-      - "main"
-      - "master"
-      - "development"
-      - "releases/**"
   pull_request:
     branches:
       - development
