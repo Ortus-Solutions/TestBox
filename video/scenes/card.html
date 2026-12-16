@@ -1,0 +1,34 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>BoxLang Code Coverage</title>
+<style>
+:root{--bg:#0b1220;--fg:#e8eefc;--mut:#8aa0bf;--cy:#33cfff;--gr:#75cc39;--ye:#fdc02e}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--fg);font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overflow:hidden}
+.stage{position:relative;height:100%;display:flex;align-items:center;justify-content:center;flex-direction:column;text-align:center;
+ background:radial-gradient(900px 500px at 50% 38%,#16304f 0%,#0b1220 70%)}
+.grid{position:absolute;inset:0;opacity:.18;background-image:linear-gradient(#33cfff22 1px,transparent 1px),linear-gradient(90deg,#33cfff22 1px,transparent 1px);background-size:48px 48px;
+ mask-image:radial-gradient(circle at 50% 45%,#000 0,transparent 70%)}
+.col{display:flex;flex-direction:column;align-items:center;text-align:center}
+.logo{height:64px;margin-bottom:34px;opacity:0;animation:up .9s .2s forwards}
+.kick{letter-spacing:.32em;text-transform:uppercase;color:var(--cy);font-weight:700;font-size:16px;opacity:0;animation:up .9s .5s forwards}
+h1{margin:14px 0 0;font-size:76px;line-height:1.05;font-weight:800;letter-spacing:-.02em;opacity:0;animation:up .9s .8s forwards}
+h1 b{background:linear-gradient(90deg,var(--cy),var(--gr));-webkit-background-clip:text;background-clip:text;color:transparent}
+.sub{margin-top:20px;font-size:26px;color:var(--mut);opacity:0;animation:up .9s 1.2s forwards}
+.ring{width:132px;height:132px;border-radius:50%;margin:0 0 26px;display:grid;place-items:center;font-weight:800;font-size:34px;opacity:0;animation:up .9s .2s forwards;
+ background:conic-gradient(var(--gr) 0 85%,var(--ye) 85% 94%,#ff5a5f 94% 100%);position:relative}
+.ring::before{content:"";position:absolute;inset:14px;border-radius:50%;background:var(--bg)}
+.ring span{position:relative}
+.urls{margin-top:34px;display:flex;gap:18px;opacity:0;animation:up .9s 1.6s forwards}
+.urls a{font-size:24px;font-weight:700;color:var(--fg);text-decoration:none;padding:10px 22px;border:1px solid #2a4468;border-radius:999px;background:#10203a}
+.urls a i{font-style:normal;color:var(--cy)}
+.badge{margin-top:26px;font-size:15px;color:var(--mut);letter-spacing:.08em;opacity:0;animation:up .9s 1.5s forwards}
+@keyframes up{from{opacity:0;transform:translateY(16px)}to{opacity:1;transform:none}}
+</style></head>
+<body><div class="stage"><div class="grid"></div><div id="c" class="col"></div></div>
+<script>
+const k=new URLSearchParams(location.search).get('k')||'open'
+const logo='../../system/reports/assets/images/testbox-logo-dark.svg'
+document.getElementById('c').innerHTML = k==='open'
+ ? `<img class="logo" src="${logo}" alt="TestBox"><div class="kick">TestBox 7.3</div><h1>BoxLang <b>Code Coverage</b></h1><div class="sub">Built in. No agents. No instrumentation.</div>`
+ : `<img class="logo" src="${logo}" alt="TestBox"><h1>Know what your <b>tests cover.</b></h1><div class="urls"><a href="#"><i>▸</i> testbox.run</a><a href="#"><i>▸</i> boxlang.io</a></div><div class="badge">TESTBOX 7.3 &middot; BOXLANG ONLY</div>`
+</script></body></html>

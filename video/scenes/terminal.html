@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>TestBox CLI</title>
+<style>
+html,body{margin:0;background:#0b1220;height:100%;overflow:hidden;font-family:system-ui,sans-serif}
+.win{margin:22px 40px;border-radius:12px;background:#0f1b2d;border:1px solid #243752;box-shadow:0 10px 40px #0008;height:calc(100% - 44px);display:flex;flex-direction:column;overflow:hidden}
+.bar{height:36px;background:#16263d;display:flex;align-items:center;gap:8px;padding:0 14px;color:#8aa0bf;font-size:12px}
+.dot{width:12px;height:12px;border-radius:50%}
+#t{flex:1;overflow:hidden;margin:0;padding:16px 22px;font:15px/1.5 ui-monospace,Menlo,Consolas,monospace;color:#d6e2f3;white-space:pre}
+.p{color:#33cfff}.ok{color:#75cc39}.sk{color:#fdc02e}.hd{color:#33cfff;font-weight:700}.cv{color:#fdc02e;font-weight:700;background:#fdc02e22;padding:2px 6px;border-radius:4px}
+.env{color:#75cc39;font-weight:700;background:#75cc3922;padding:1px 6px;border-radius:4px}
+.tag{position:absolute;right:64px;bottom:48px;background:#10203a;border:1px solid #2a4468;color:#e8eefc;border-radius:12px;padding:14px 20px;font-size:20px;opacity:0;transform:translateY(10px);transition:all .6s}
+.tag.on{opacity:1;transform:none}.tag b{color:#33cfff}
+</style></head><body>
+<div class="win"><div class="bar"><span class="dot" style="background:#ff5f56"></span><span class="dot" style="background:#ffbd2e"></span><span class="dot" style="background:#27c93f"></span><span style="margin-left:10px">testbox</span></div><pre id="t"></pre></div>
+<div class="tag" id="tag"></div>
+<script src="cli-output.js"></script>
+<script>
+// ?m=type  types the command and stops, then calls out the profiler switch
+// ?m=run   shows the command, streams the real output and lands on the total
+const mode=new URLSearchParams(location.search).get('m')||'run'
+const t=document.getElementById('t'),tag=document.getElementById('tag')
+const esc=s=>s.replace(/&/g,'&amp;').replace(/</g,'&lt;')
+const sleep=ms=>new Promise(r=>setTimeout(r,ms))
+function cmdHtml(c){return esc(c).replace('BOXLANG_CODEPROFILERENABLED=true','<span class="env">BOXLANG_CODEPROFILERENABLED=true</span>')}
+function style(l){
+ if(/Total Coverage/.test(l))return '<span class=cv>'+esc(l)+'</span>'
+ if(/^(=+|Code Coverage|Final Stats)/.test(l))return '<span class=hd>'+esc(l)+'</span>'
+ return esc(l).replace(/√/g,'<span class=ok>√</span>').replace(/\( - \)/g,'<span class=sk>( - )</span>')
+}
+async function run(){
+ let out='<span class=p>$ </span>'
+ if(mode==='type'){
+  let typed=''
+  for(const ch of CMD){typed+=ch;t.innerHTML=out+cmdHtml(typed)+'<span class=p>█</span>';await sleep(ch==='\n'?140:11)}
+  await sleep(500)
+  tag.innerHTML='<b>BoxLang code profiler</b> &middot; built into the engine';tag.classList.add('on')
+  window.done=true;return
+ }
+ t.innerHTML=out+cmdHtml(CMD)+'\n'
+ out+=cmdHtml(CMD)+'\n'
+ await sleep(400)
+ for(const l of LINES){out+=style(l)+'\n';t.innerHTML=out;t.scrollTop=t.scrollHeight;await sleep(/Total Coverage/.test(l)?1200:48)}
+ window.done=true
+}
+run()
+</script></body></html>

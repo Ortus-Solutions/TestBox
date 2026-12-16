@@ -1,0 +1,115 @@
+/**
+ * Step 3: the finished trailer. Cuts the scene recordings to the lengths in out/timings.json, joins them with a short dip to
+ * black, builds the music (a built-in cue from bx-audio, cut to the exact length), places each scene's voice-over, ducks the
+ * music under the voice, masters the mix to a streaming loudness target, writes captions and muxes it all into one mp4.
+ *
+ * Needs: boxlang narrate.bxs and boxlang record.bxs first, and ffmpeg on the PATH (or `bx-audio ffmpeg install`).
+ * Usage: boxlang render.bxs [--out=out/BoxLang-Code-Coverage-Trailer.mp4] [--bpm=96] [--target=streaming]
+ */
+root = getDirectoryFromPath( getCurrentTemplatePath() )
+settings = { out : root & "out/BoxLang-Code-Coverage-Trailer.mp4", bpm : 96, target : "streaming", fade : 0.3, trim : 0.6 }
+settings.append( cliGetArgs().options )
+cfg = jsonDeserialize( fileRead( root & "scenes.json" ) )
+timings = jsonDeserialize( fileRead( root & "out/timings.json" ) )
+sr = 44100
+
+// ---------------------------------------------------------------------------------------------------------------------------------
+// 1. Picture: every scene cut to its length, then joined
+// ---------------------------------------------------------------------------------------------------------------------------------
+function ffmpeg( line ){
+	bx:execute name="ffmpeg" arguments=line.listToArray( " " ) variable="result" errorVariable="failure" timeout=900;
+	if( !isNull( failure ) && failure.len() && !failure.findNoCase( "frame=" ) && failure.findNoCase( "error" ) ){
+		throw( message = "ffmpeg failed: " & failure.right( 600 ) )
+	}
+}
+directoryCreate( root & "out/cut", true, true )
+list = ""
+starts = []
+at = 0
+for( t in timings ){
+	cut = root & "out/cut/" & t.id & ".mp4"
+	fade = "fade=t=in:st=0:d=" & settings.fade & ",fade=t=out:st=" & ( t.duration - settings.fade ) & ":d=" & settings.fade
+	ffmpeg( "-y -v error -ss " & settings.trim & " -i " & root & "out/scenes/" & t.id & ".webm -t " & t.duration & " -vf fps=30,scale=1280:720,tpad=stop_mode=clone:stop_duration=2," & fade & " -c:v libx264 -preset medium -crf 18 -pix_fmt yuv420p -an " & cut )
+	list &= "file '" & cut & "'" & char( 10 )
+	starts.append( at )
+	at += t.duration
+}
+total = at
+fileWrite( root & "out/cut/list.txt", list )
+silent = root & "out/picture.mp4"
+ffmpeg( "-y -v error -f concat -safe 0 -i " & root & "out/cut/list.txt -c copy " & silent )
+println( "picture: " & numberFormat( total, "0.0" ) & " s" )
+
+// ---------------------------------------------------------------------------------------------------------------------------------
+// 2. Music: a built-in bx-audio cue (pads, a pulse and a riser into the last bar), cut to the exact length
+// ---------------------------------------------------------------------------------------------------------------------------------
+beat = 60 / settings.bpm
+bar = beat * 4
+chords = [ [ 57, 60, 64, 69 ], [ 53, 57, 60, 65 ], [ 55, 60, 64, 67 ], [ 55, 59, 62, 67 ] ]
+
+function padFor( index ){
+	var saws = []
+	for( var note in chords[ index ] ){
+		saws.append( audioOsc( shape = "saw", freq = audioFreq( note - 0.15 ), seconds = bar + 1.0, sampleRate = sr, harmonics = 12 ) )
+		saws.append( audioOsc( shape = "saw", freq = audioFreq( note + 0.15 ), seconds = bar + 1.0, sampleRate = sr, harmonics = 12 ) )
+	}
+	return audioGain( audioFilter( audioEnvelope( audioMix( saws ), 0.5, 4 ), "lowpass", 1800, 0.8 ), -12 )
+}
+
+function cue( bars ){
+	var tl = audioTimeline( bpm = settings.bpm, beatsPerBar = 4, sampleRate = sr, channels = 2 )
+	var kick = audioDrum( type = "kick", pitch = 0.9, decay = 0.9, level = 0.9 )
+	for( var b = 0; b < bars; b++ ){
+		audioAdd( timeline = tl, sound = padFor( ( b mod 4 ) + 1 ), at = b * bar, track = "music", gainDb = -2 )
+		if( b >= 1 && b < bars - 1 ){
+			for( var k = 0; k < 4; k++ ){
+				audioAdd( timeline = tl, sound = kick, at = b * bar + k * beat, track = "drums", gainDb = -8 )
+			}
+		}
+	}
+	var riser = audioFade( audioFilter( audioNoise( seconds = bar, sampleRate = sr, color = "white" ), "highpass", 1200, 0.9 ), bar * 0.9, 0.05, "smooth" )
+	audioAdd( timeline = tl, sound = riser, at = ( bars - 2 ) * bar, track = "music", gainDb = -20, pan = 0 )
+	audioAdd( timeline = tl, sound = audioDrum( type = "kick", pitch = 0.5, decay = 3, level = 1 ), at = ( bars - 1 ) * bar, track = "drums", gainDb = -2 )
+	return audioRender( timeline = tl, tail = 1 )
+}
+music = audioFitTo( cue( max( 4, int( ceiling( total / bar ) ) ) ), total )
+
+// ---------------------------------------------------------------------------------------------------------------------------------
+// 3. Voice: each scene's line at its scene start, levelled for speech
+// ---------------------------------------------------------------------------------------------------------------------------------
+function leveled( c ){
+	var info = audioInfo( c )
+	var gainDb = -17 - 20 * log10( max( info.rms, 0.0001 ) )
+	var peakDb = 20 * log10( max( info.peak, 0.0001 ) )
+	return audioGain( c, min( gainDb, -1 - peakDb ) )
+}
+mix = audioTimeline( bpm = settings.bpm, beatsPerBar = 4, sampleRate = sr, channels = 2 )
+audioAdd( timeline = mix, sound = music, at = 0, track = "music", gainDb = -3 )
+cues = []
+for( i = 1; i <= timings.len(); i++ ){
+	t = timings[ i ]
+	clip = audioChannels( audioResample( audioLoad( root & "out/voice/" & t.id & ".wav" ), sr ), 2 )
+	clip = leveled( audioReverb( audio = audioCompress( audioFilter( clip, "highpass", 80, 0.7071 ), -22, 3, 12, 120 ), room = 0.15, damp = 0.6, mix = 0.05 ) )
+	audioAdd( timeline = mix, sound = clip, at = starts[ i ] + t.lead, track = "voice", gainDb = 0 )
+	cues.append( { start : starts[ i ] + t.lead, end : starts[ i ] + t.lead + t.voice, text : cfg.scenes[ i ].text } )
+}
+audioTrackGain( mix, "music", -6 )
+audioDuck( mix, "music", "voice", -9 )
+mixed = audioTrim( audioRender( timeline = mix, tail = 0 ), 0, total )
+if( mixed.getDurationSeconds() < total ){
+	mixed = audioConcat( [ mixed, audioSilence( seconds = total - mixed.getDurationSeconds(), channels = 2, sampleRate = sr ) ] )
+}
+mixed = audioFade( mixed, 0.05, 1.5, "smooth" )
+
+// ---------------------------------------------------------------------------------------------------------------------------------
+// 4. Master to a loudness target, captions, then put the sound on the picture
+// ---------------------------------------------------------------------------------------------------------------------------------
+before = audioLoudness( mixed )
+mastered = audioMaster( audio = mixed, target = settings.target, truePeakDb = -1 )
+after = audioLoudness( mastered )
+wav = audioSave( mastered, root & "out/soundtrack.wav" )
+println( "loudness " & numberFormat( before.integrated, "0.0" ) & " -> " & numberFormat( after.integrated, "0.0" ) & " LUFS, true peak " & numberFormat( after.truePeakDb, "0.0" ) & " dBFS" )
+
+audioSubtitles( cues = cues, format = "srt", path = root & "out/BoxLang-Code-Coverage-Trailer.srt", offset = 0 )
+audioMux( video = silent, audio = mastered, output = settings.out )
+println( "trailer: " & settings.out )

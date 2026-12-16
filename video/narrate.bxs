@@ -1,0 +1,31 @@
+/**
+ * Step 1: the voice-over. Speaks each scene line with Kokoro (voice "heart"), saves one WAV per scene
+ * and writes out/timings.json with how long each scene must last so picture and voice stay in sync.
+ *
+ * Usage: boxlang narrate.bxs
+ * The voice engine and voice download the first time (see the bx-audio docs).
+ */
+root = getDirectoryFromPath( getCurrentTemplatePath() )
+cfg = jsonDeserialize( fileRead( root & "scenes.json" ) )
+directoryCreate( root & "out/voice", true, true )
+
+lead = 0.6
+tail = 1.0
+timings = []
+for( scene in cfg.scenes ){
+	spoken = audioSpeakCues(
+		text = scene.text,
+		voice = cfg.voice,
+		speed = cfg.speed * 1.0,
+		pauses = { sentence : 0.45, clause : 0.2, paragraph : 0.8 },
+		autoInstall = true
+	)
+	wav = root & "out/voice/" & scene.id & ".wav"
+	audioSave( spoken.audio, wav )
+	seconds = spoken.audio.getDurationSeconds()
+	duration = max( scene.min, ceiling( ( lead + seconds + tail ) * 10 ) / 10 )
+	timings.append( { id : scene.id, voice : seconds, duration : duration, lead : lead } )
+	println( scene.id & ": voice " & numberFormat( seconds, "0.00" ) & " s, scene " & duration & " s" )
+}
+fileWrite( root & "out/timings.json", jsonSerialize( timings ) )
+println( "total " & timings.map( ( t ) => t.duration ).sum() & " s" )

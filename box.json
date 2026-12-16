@@ -25,7 +25,8 @@
         "Curt Gratz <gratz@computerknowhow.com>"
     ],
     "ignore":[
-        "**/.*"
+        "**/.*",
+        "video/**"
     ],
     "testbox":{
         "runner":"http://localhost:49616/tests/runner.cfm",

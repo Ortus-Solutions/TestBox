@@ -1,0 +1,28 @@
+/**
+ * Captures the real GitHub pages the CI scene shows, with bx-playwright: the coverage comment the
+ * workflow publishes on the pull request, and the run summary with its coverage artifacts.
+ *
+ * Usage: boxlang capture/github.bxs [--pr=241] [--comment=7767420538] [--run=49792080439]
+ */
+opts = { pr : "241", comment : "7767420538", run : "49792080439" }
+opts.append( cliGetArgs().options )
+root = getDirectoryFromPath( getCurrentTemplatePath() ).reReplace( "capture/$", "" )
+out = root & "out/gh/"
+directoryCreate( out, true, true )
+base = "https://github.com/Ortus-Solutions/TestBox"
+
+playwright( "hd" ).browse( ( page ) => {
+	page.setViewport( 1280, 900 )
+	// 1. The coverage comment on the pull request
+	page.visit( base & "/pull/" & opts.pr, { waitUntil : "domcontentloaded" } )
+	page.wait( 2500 )
+	page.evaluate( "document.querySelector('##issuecomment-" & opts.comment & "')?.scrollIntoView({block:'center'})" )
+	page.wait( 600 )
+	page.locator( "##issuecomment-" & opts.comment ).screenshot( out & "comment.png" )
+	// 2. The run summary: status, jobs and the artifacts it kept
+	page.visit( base & "/actions/runs/" & opts.run, { waitUntil : "domcontentloaded" } )
+	page.wait( 2500 )
+	page.wait( 2500 )
+	page.screenshot( out & "run-full.png", { fullPage : true } )
+} )
+println( "captured into " & out )
