@@ -89,19 +89,19 @@ component accessors=true {
 		var attrs = "name=""#xmlFormat( arguments.name )#"" line-rate=""#stats.lineRate#""";
 
 		// Files without executable lines have nothing to report
-		var rows = [];
+		var withLines = [];
 		for ( var row in arguments.rows ) {
 			if ( arrayLen( sortedLines( row.lineData ) ) ) {
-				arrayAppend( rows, row );
+				arrayAppend( withLines, row );
 			}
 		}
-		if ( !arrayLen( rows ) ) {
+		if ( !arrayLen( withLines ) ) {
 			return;
 		}
 
 		emit( "<package #attrs# branch-rate=""0"" complexity=""0"">" );
 		emit( "<classes>" );
-		for ( var row in rows ) {
+		for ( var row in withLines ) {
 			writeClass( row );
 		}
 		emit( "</classes>" );
