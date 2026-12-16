@@ -65,6 +65,7 @@ component accessors=true {
 
 		// If there is an output path, write it to a file
 		if ( len( XMLOutputPath ) ) {
+			directoryCreate( getDirectoryFromPath( arguments.XMLOutputPath ), true, true );
 			fileWrite( arguments.XMLOutputPath, coverageXMLString );
 		}
 

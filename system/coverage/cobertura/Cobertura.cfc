@@ -1,0 +1,187 @@
+/**
+ * ********************************************************************************
+ * Copyright Ortus Solutions, Corp
+ * www.ortussolutions.com
+ * ********************************************************************************
+ * I turn a query of coverage data into a Cobertura XML document, the coverage format read by most CI
+ * coverage reporters and code quality services. I build the document as text so it is identical on
+ * every engine.
+ */
+component accessors=true {
+
+	/**
+	 * The absolute path the file paths in the coverage data are relative to
+	 */
+	property name="sourceRoot" default="";
+
+	function init(){
+		variables.out = [];
+
+		return this;
+	}
+
+	/**
+	 *
+	 * @qryCoverageData A query object containing coverage data
+	 * @XMLOutputPath   Full path to write XML file to
+	 *
+	 * @return generated XML string
+	 */
+	string function generateXML( required query qryCoverageData, string XMLOutputPath = "" ){
+		var stats = getStats( qryCoverageData );
+
+		variables.out = [];
+		emit( "<?xml version=""1.0"" encoding=""UTF-8""?>" );
+
+		var rateAttrs  = "line-rate=""#stats.lineRate#"" branch-rate=""0""";
+		var countAttrs = "lines-covered=""#stats.covered#"" lines-valid=""#stats.valid#""";
+		emit( "<coverage #rateAttrs# #countAttrs# complexity=""0"" version=""1.0"">" );
+		emit( "<sources>" );
+		emit( "<source>#xmlFormat( getSourceRoot() )#</source>" );
+		emit( "</sources>" );
+		emit( "<packages>" );
+		writePackages( qryCoverageData );
+		emit( "</packages>" );
+		emit( "</coverage>" );
+
+		var xml = arrayToList( variables.out, chr( 10 ) );
+
+		// If there is an output path, write it to a file
+		if ( len( arguments.XMLOutputPath ) ) {
+			directoryCreate( getDirectoryFromPath( arguments.XMLOutputPath ), true, true );
+			fileWrite( arguments.XMLOutputPath, xml );
+		}
+
+		return xml;
+	}
+
+	/**
+	 * Write every package, in name order
+	 */
+	private function writePackages( required query qryCoverageData ){
+		var packages = groupByPackage( qryCoverageData );
+		var names    = structKeyArray( packages );
+
+		arraySort( names, "text" );
+		for ( var name in names ) {
+			writePackage( name, packages[ name ] );
+		}
+	}
+
+	/**
+	 * Write one package and the classes (files) in it
+	 */
+	private function writePackage( required string name, required array rows ){
+		var stats = getRowsStats( arguments.rows );
+		var attrs = "name=""#xmlFormat( arguments.name )#"" line-rate=""#stats.lineRate#""";
+
+		emit( "<package #attrs# branch-rate=""0"" complexity=""0"">" );
+		emit( "<classes>" );
+		for ( var row in arguments.rows ) {
+			writeClass( row );
+		}
+		emit( "</classes>" );
+		emit( "</package>" );
+	}
+
+	/**
+	 * Write one file as a class with a line entry for every executable line
+	 */
+	private function writeClass( required row ){
+		var path     = replace( arguments.row.relativeFilePath, "\", "/", "all" );
+		var fileName = listLast( path, "/" );
+		var attrs    = "name=""#xmlFormat( fileName )#"" filename=""#xmlFormat( path )#""";
+		var rate     = "line-rate=""#toRate( arguments.row.percCoverage )#"" branch-rate=""0""";
+
+		emit( "<class #attrs# #rate# complexity=""0"">" );
+		emit( "<methods/>" );
+		emit( "<lines>" );
+
+		var lineNumbers = structKeyArray( arguments.row.lineData );
+		arraySort( lineNumbers, "numeric" );
+		for ( var lineNumber in lineNumbers ) {
+			var value = arguments.row.lineData[ lineNumber ];
+			var hits  = value > 0 ? int( value ) : 0;
+			emit( "<line number=""#lineNumber#"" hits=""#hits#"" branch=""false""/>" );
+		}
+
+		emit( "</lines>" );
+		emit( "</class>" );
+	}
+
+	/**
+	 * Group the file rows by the package (folder) they live in
+	 */
+	private struct function groupByPackage( required query qryCoverageData ){
+		var packages = {};
+
+		for ( var row in arguments.qryCoverageData ) {
+			var name = getPackageName( row.relativeFilePath );
+			if ( !structKeyExists( packages, name ) ) {
+				packages[ name ] = [];
+			}
+			arrayAppend( packages[ name ], row );
+		}
+
+		return packages;
+	}
+
+	/**
+	 * The package name of a file is its folder with dots, or a dot for files in the root
+	 */
+	private string function getPackageName( required string path ){
+		var clean = replace( arguments.path, "\", "/", "all" );
+
+		if ( listLen( clean, "/" ) < 2 ) {
+			return ".";
+		}
+
+		return replace( listDeleteAt( clean, listLen( clean, "/" ), "/" ), "/", ".", "all" );
+	}
+
+	/**
+	 * Totals across all the files
+	 */
+	private struct function getStats( required query qryCoverageData ){
+		var rows = [];
+
+		for ( var row in arguments.qryCoverageData ) {
+			arrayAppend( rows, row );
+		}
+
+		return getRowsStats( rows );
+	}
+
+	/**
+	 * Covered, executable and rate for a set of file rows
+	 */
+	private struct function getRowsStats( required array rows ){
+		var stats = { covered : 0, valid : 0, lineRate : 1 };
+
+		for ( var row in arguments.rows ) {
+			stats.covered = stats.covered + row.numCoveredLines;
+			stats.valid   = stats.valid + row.numExecutableLines;
+		}
+
+		if ( stats.valid ) {
+			stats.lineRate = toRate( stats.covered / stats.valid );
+		}
+
+		return stats;
+	}
+
+	/**
+	 * A rate between 0 and 1 with four decimals
+	 */
+	private numeric function toRate( required numeric value ){
+		return round( arguments.value * 10000 ) / 10000;
+	}
+
+	/**
+	 * Add a line to the document
+	 */
+	private function emit( required string text ){
+		arrayAppend( variables.out, arguments.text );
+	}
+
+}

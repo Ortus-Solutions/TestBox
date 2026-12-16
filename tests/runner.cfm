@@ -17,8 +17,10 @@
 <cfparam name="url.streaming"						default="false" type="boolean">
 <cfparam name="url.dryRun"							default="false" type="boolean">
 
-<!--- Code Coverage requires FusionReactor --->
-<cfparam name="url.coverageEnabled"					default="false" type="boolean">
+<!--- Code Coverage requires BoxLang with the code profiler enabled (BOXLANG_CODEPROFILERENABLED=true) --->
+<!--- CI turns coverage on for the BoxLang jobs with TESTBOX_COVERAGE=true --->
+<cfset envCoverage = createObject( "java", "java.lang.System" ).getEnv( "TESTBOX_COVERAGE" ) ?: "false">
+<cfparam name="url.coverageEnabled"					default="#envCoverage#" type="boolean">
 <cfparam name="url.coveragePathToCapture"			default="#expandPath( '/testbox/system/' )#">
 <cfparam name="url.coverageWhitelist"				default="">
 <cfparam name="url.coverageBlacklist"				default="/stubs/**,/modules/**,/coverage/**,Application.cfc,Application.bx">
@@ -27,6 +29,9 @@
 	  files. Pick a blank, essentially "temp" folder somewhere. Brad may or may not have
 	  learned this the hard way. Learn from his mistakes. :) --->
 <cfparam name="url.coverageBrowserOutputDir"		default="#expandPath( '/tests/results/coverageReport' )#">
+<cfparam name="url.coverageSonarQubeXMLOutputPath"	default="#expandPath( '/tests/results/coverage/sonar.xml' )#">
+<cfparam name="url.coverageCoberturaXMLOutputPath"	default="#expandPath( '/tests/results/coverage/cobertura.xml' )#">
+<cfparam name="url.coverageLcovOutputPath"			default="#expandPath( '/tests/results/coverage/lcov.info' )#">
 
 <!--- Include the appropriate runner based on streaming mode --->
 <cfif url.streaming && !url.dryRun>

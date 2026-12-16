@@ -29,6 +29,20 @@
 						</h5>
 					</cfif>
 
+					<cfif len( coverageData.coberturaResults ) >
+						<h5 class="mt-2">
+							Cobertura code coverage XML file generated in <br>
+							<span class="badge badge-info">#coverageData.coberturaResults#</span>
+						</h5>
+					</cfif>
+
+					<cfif len( coverageData.lcovResults ) >
+						<h5 class="mt-2">
+							LCOV code coverage file generated in <br>
+							<span class="badge badge-info">#coverageData.lcovResults#</span>
+						</h5>
+					</cfif>
+
 					<cfif len( coverageData.browserResults ) >
 						<h5 class="mt-1">
 							Coverage Browser generated in <br>

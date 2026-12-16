@@ -18,6 +18,8 @@
 <!--- Coverage parameters --->
 <cfparam name="url.coverageEnabled"					default="false" type="boolean">
 <cfparam name="url.coverageSonarQubeXMLOutputPath"	default="">
+<cfparam name="url.coverageCoberturaXMLOutputPath"	default="">
+<cfparam name="url.coverageLcovOutputPath"			default="">
 <cfparam name="url.coverageBrowserOutputDir"		default="">
 <cfparam name="url.coveragePathToCapture"			default="">
 <cfparam name="url.coverageWhitelist"				default="">
@@ -44,6 +46,12 @@ testbox = new testbox.system.TestBox(
 			isBatched		: url.isBatched,
 			sonarQube     	: {
 				XMLOutputPath : url.coverageSonarQubeXMLOutputPath
+			},
+			cobertura     	: {
+				XMLOutputPath : url.coverageCoberturaXMLOutputPath
+			},
+			lcov          	: {
+				outputPath : url.coverageLcovOutputPath
 			},
 			browser			: {
 				outputDir : url.coverageBrowserOutputDir

@@ -57,6 +57,9 @@ jobs:
       - name: Start ${{ matrix.cfengine }}/${{ matrix.jdkVersion }} Server
         env:
           FULL_NULL: ${{ matrix.fullNull }}
+          # Code coverage runs on the BoxLang jobs, it needs the BoxLang code profiler
+          TESTBOX_COVERAGE: ${{ startsWith( matrix.cfengine, 'boxlang' ) && 'true' || 'false' }}
+          BOXLANG_CODEPROFILERENABLED: ${{ startsWith( matrix.cfengine, 'boxlang' ) && 'true' || 'false' }}
         run: |
           box server start serverConfigFile="server-${{ matrix.cfengine }}.json" --noSaveSettings --debug
 
@@ -65,6 +68,34 @@ jobs:
           FULL_NULL: ${{ matrix.fullNull }}
         run: |
           box task run taskfile=build/Build target=runTests
+
+      - name: Code Coverage Summary
+        id: coverage
+        if: ${{ always() && startsWith( matrix.cfengine, 'boxlang' ) && hashFiles( 'tests/results/coverage/cobertura.xml' ) != '' }}
+        uses: irongut/CodeCoverageSummary@v1.3.0
+        with:
+          filename: tests/results/coverage/cobertura.xml
+          format: markdown
+          output: both
+          badge: true
+          indicators: true
+          hide_complexity: true
+          thresholds: "50 85"
+
+      - name: Add Code Coverage To Job Summary
+        if: ${{ always() && steps.coverage.outcome == 'success' }}
+        run: |
+          echo "### Code Coverage for ${{ matrix.cfengine }}" >> "$GITHUB_STEP_SUMMARY"
+          cat code-coverage-results.md >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Comment Code Coverage On The Pull Request
+        # Forks get a read only token, so they only see the job summary
+        if: ${{ always() && steps.coverage.outcome == 'success' && github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository }}
+        uses: marocchino/sticky-pull-request-comment@v2
+        continue-on-error: true
+        with:
+          header: code-coverage-${{ matrix.cfengine }}
+          path: code-coverage-results.md
 
       - name: Publish Test Results
         uses: EnricoMi/publish-unit-test-result-action@v2
@@ -81,6 +112,15 @@ jobs:
           name: testbox-test-results-${{ matrix.cfengine }}-${{ matrix.jdkVersion }}-${{ matrix.fullNull }}
           path: |
             tests/results/**/*
+
+      - name: Upload Code Coverage Artifacts
+        if: ${{ always() && startsWith( matrix.cfengine, 'boxlang' ) && hashFiles( 'tests/results/coverage/**' ) != '' }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: testbox-coverage-${{ matrix.cfengine }}
+          path: |
+            tests/results/coverage/**/*
+            tests/results/coverageReport/**/*
 
       - name: Link TestBox Reports In Job Summary
         if: always()
