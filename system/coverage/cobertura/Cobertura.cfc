@@ -186,11 +186,7 @@ component accessors=true {
 	 * Covered, executable and rate for a set of file rows
 	 */
 	private struct function getRowsStats( required array rows ){
-		var stats = {
-			covered  : 0,
-			valid    : 0,
-			lineRate : 1
-		};
+		var stats = { covered : 0, valid : 0, lineRate : 1 };
 
 		for ( var row in arguments.rows ) {
 			stats.covered = stats.covered + row.numCoveredLines;
