@@ -37,6 +37,12 @@
 		<cfif len( local.data.sonarQubeResults )>
 			<p class="small">SonarQube coverage XML written to <code>#encodeForHtml( local.data.sonarQubeResults )#</code></p>
 		</cfif>
+		<cfif len( local.data.coberturaResults )>
+			<p class="small">Cobertura coverage XML written to <code>#encodeForHtml( local.data.coberturaResults )#</code></p>
+		</cfif>
+		<cfif len( local.data.lcovResults )>
+			<p class="small">LCOV coverage file written to <code>#encodeForHtml( local.data.lcovResults )#</code></p>
+		</cfif>
 		<cfif len( local.data.browserResults )>
 			<p class="small">Coverage browser written to <code>#encodeForHtml( local.data.browserResults )#</code></p>
 		</cfif>

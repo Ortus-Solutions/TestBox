@@ -14,6 +14,14 @@
 			#sonarQubeResults#<br><br>
 		</cfif>
 		
+		<cfif len( coberturaResults ) >
+			Cobertura XML generated in #coberturaResults#<br><br>
+		</cfif>
+
+		<cfif len( lcovResults ) >
+			LCOV file generated in #lcovResults#<br><br>
+		</cfif>
+
 		<cfif len( opts.browser.outputDir ) >
 			Coverage Browser generated in #opts.browser.outputDir#<br><br>
 		</cfif>

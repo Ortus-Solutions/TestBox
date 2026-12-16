@@ -65,11 +65,23 @@ component accessors=true {
 
 		// If there is an output path, write it to a file
 		if ( len( XMLOutputPath ) ) {
+			makeFolder( arguments.XMLOutputPath );
 			fileWrite( arguments.XMLOutputPath, coverageXMLString );
 		}
 
 		// Return the XML string
 		return coverageXMLString;
+	}
+
+	/**
+	 * Create the folder of a file path, with its parents, when it does not exist yet
+	 */
+	private function makeFolder( required string filePath ){
+		directoryCreate(
+			getDirectoryFromPath( arguments.filePath ),
+			true,
+			true
+		);
 	}
 
 }

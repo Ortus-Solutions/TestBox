@@ -8,6 +8,8 @@
  *
  * enabled - Boolean to turn coverage on or off
  * sonarQube.XMLOutputPath Absolute XML file path to write XML sunarQube file
+ * cobertura.XMLOutputPath Absolute XML file path to write the Cobertura XML file
+ * lcov.outputPath Absolute file path to write the LCOV file
  * browser.outputDir Absolute directory path to create html code coverage browser
  * pathToCapture Absolute path to root folder to capture coverage. Typically your web root
  * whitelist A comma-delimited list of file globbing paths relative to your pathToCapture of the ONLY files to match.  When emtpy, everything is matched by default
@@ -92,6 +94,12 @@ component accessors="true" {
 			// SonarQube Integration
 			var sonarQubeResults = processSonarQube( qryCoverageData, getCoverageOptions() );
 
+			// Cobertura Integration
+			var coberturaResults = processCobertura( qryCoverageData, getCoverageOptions() );
+
+			// LCOV Integration
+			var lcovResults = processLcov( qryCoverageData, getCoverageOptions() );
+
 			if ( getCoverageOptions().isBatched ) {
 				qryCoverageData = variables.coverageReporter.processCoverageReport( qryCoverageData );
 			}
@@ -107,6 +115,8 @@ component accessors="true" {
 				"qryData"          : qryCoverageData,
 				"stats"            : stats,
 				"sonarQubeResults" : sonarQubeResults,
+				"coberturaResults" : coberturaResults,
+				"lcovResults"      : lcovResults,
 				"browserResults"   : browserResults
 			} );
 		}
@@ -145,6 +155,20 @@ component accessors="true" {
 		}
 		if ( !structKeyExists( opts.sonarQube, "XMLOutputPath" ) || isNull( opts.sonarQube.XMLOutputPath ) ) {
 			opts.sonarQube.XMLOutputPath = "";
+		}
+
+		if ( !structKeyExists( opts, "cobertura" ) || isNull( opts.cobertura ) ) {
+			opts.cobertura = {};
+		}
+		if ( !structKeyExists( opts.cobertura, "XMLOutputPath" ) || isNull( opts.cobertura.XMLOutputPath ) ) {
+			opts.cobertura.XMLOutputPath = "";
+		}
+
+		if ( !structKeyExists( opts, "lcov" ) || isNull( opts.lcov ) ) {
+			opts.lcov = {};
+		}
+		if ( !structKeyExists( opts.lcov, "outputPath" ) || isNull( opts.lcov.outputPath ) ) {
+			opts.lcov.outputPath = "";
 		}
 
 		if ( !structKeyExists( opts, "browser" ) || isNull( opts.browser ) ) {
@@ -263,6 +287,33 @@ component accessors="true" {
 		return "";
 	}
 
+
+	/**
+	 * Write out the Cobertura XML file
+	 */
+	private function processCobertura( required query qryCoverageData, required struct opts ){
+		if ( len( opts.cobertura.XMLOutputPath ) ) {
+			var cobertura = new cobertura.Cobertura();
+			cobertura.setSourceRoot( opts.pathToCapture );
+
+			cobertura.generateXML( qryCoverageData, opts.cobertura.XMLOutputPath );
+			return opts.cobertura.XMLOutputPath;
+		}
+		return "";
+	}
+
+	/**
+	 * Write out the LCOV file
+	 */
+	private function processLcov( required query qryCoverageData, required struct opts ){
+		if ( len( opts.lcov.outputPath ) ) {
+			var lcov = new lcov.Lcov();
+
+			lcov.generate( qryCoverageData, opts.lcov.outputPath );
+			return opts.lcov.outputPath;
+		}
+		return "";
+	}
 
 	/**
 	 * Generate statistics from the coverage data

@@ -597,6 +597,8 @@ component accessors="true" {
 			result.coverage.data = {
 				"stats"            : {},
 				"sonarQubeResults" : coverageData.sonarQubeResults,
+				"coberturaResults" : coverageData.coberturaResults,
+				"lcovResults"      : coverageData.lcovResults,
 				"browserResults"   : coverageData.browserResults
 			};
 			result.coverage.data.stats = {

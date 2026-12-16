@@ -48,6 +48,8 @@ component extends="testbox.system.BaseSpec" {
 				expect( options.browser.outputDir ).toBe( "" );
 				expect( options.coverageTresholds ).toBe( { "good" : 85, "bad" : 50 } );
 				expect( options.sonarQube.XMLOutputPath ).toBe( "" );
+				expect( options.cobertura.XMLOutputPath ).toBe( "" );
+				expect( options.lcov.outputPath ).toBe( "" );
 				expect( options.isBatched ).toBeFalse();
 			} );
 
