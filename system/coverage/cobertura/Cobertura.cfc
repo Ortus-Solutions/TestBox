@@ -86,9 +86,20 @@ component accessors=true {
 		var stats = getRowsStats( arguments.rows );
 		var attrs = "name=""#xmlFormat( arguments.name )#"" line-rate=""#stats.lineRate#""";
 
+		// Files without executable lines have nothing to report
+		var rows = [];
+		for ( var row in arguments.rows ) {
+			if ( arrayLen( sortedLines( row.lineData ) ) ) {
+				arrayAppend( rows, row );
+			}
+		}
+		if ( !arrayLen( rows ) ) {
+			return;
+		}
+
 		emit( "<package #attrs# branch-rate=""0"" complexity=""0"">" );
 		emit( "<classes>" );
-		for ( var row in arguments.rows ) {
+		for ( var row in rows ) {
 			writeClass( row );
 		}
 		emit( "</classes>" );
