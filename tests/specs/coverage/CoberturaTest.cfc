@@ -83,6 +83,7 @@ component extends="testbox.system.BaseSpec" {
 	 * Add a file row, working out its totals from the lines
 	 */
 	private function addRow( path, lines ){
+		var total   = structCount( lines );
 		var covered = 0;
 		for ( var line in lines ) {
 			if ( lines[ line ] > 0 ) {
@@ -90,14 +91,15 @@ component extends="testbox.system.BaseSpec" {
 			}
 		}
 
-		var q = variables.coverage;
+		var perc = covered / total;
+		var q    = variables.coverage;
 		queryAddRow( q );
 		querySetCell( q, "filePath", "/src/" & path );
 		querySetCell( q, "relativeFilePath", path );
 		querySetCell( q, "lineData", lines );
 		querySetCell( q, "numCoveredLines", covered );
-		querySetCell( q, "numExecutableLines", structCount( lines ) );
-		querySetCell( q, "percCoverage", covered / structCount( lines ) );
+		querySetCell( q, "numExecutableLines", total );
+		querySetCell( q, "percCoverage", perc );
 	}
 
 }

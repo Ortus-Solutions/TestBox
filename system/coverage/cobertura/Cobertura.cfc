@@ -99,7 +99,8 @@ component accessors=true {
 	 * Write one file as a class with a line entry for every executable line
 	 */
 	private function writeClass( required row ){
-		var path     = replace( arguments.row.relativeFilePath, "\", "/", "all" );
+		var source   = arguments.row.relativeFilePath;
+		var path     = replace( source, "\", "/", "all" );
 		var fileName = listLast( path, "/" );
 		var attrs    = "name=""#xmlFormat( fileName )#"" filename=""#xmlFormat( path )#""";
 		var rate     = "line-rate=""#toRate( arguments.row.percCoverage )#"" branch-rate=""0""";
