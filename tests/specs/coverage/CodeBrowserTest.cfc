@@ -79,7 +79,7 @@ component extends="testbox.system.BaseSpec" {
 			} );
 
 			it( "keeps closing script tags from breaking out of an inline script", function(){
-				expect( browser.scriptSafe( '["</script>"]' ) ).notToInclude( "</script>" );
+				expect( browser.scriptSafe( "[""</script>""]" ) ).notToInclude( "</script>" );
 			} );
 
 			it( "generates a self contained index and a page for each file", function(){

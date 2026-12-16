@@ -174,7 +174,7 @@ component accessors=true {
 				}
 			);
 			group.covered += row.numCoveredLines;
-			group.valid   += row.numExecutableLines;
+			group.valid += row.numExecutableLines;
 		}
 
 		var folders = byFolder.keyArray();
