@@ -19,7 +19,20 @@
 
 <!--- Code Coverage requires BoxLang with the code profiler enabled (BOXLANG_CODEPROFILERENABLED=true) --->
 <!--- CI turns coverage on for the BoxLang jobs with TESTBOX_COVERAGE=true --->
-<cfset envCoverage = createObject( "java", "java.lang.System" ).getEnv( "TESTBOX_COVERAGE" ) ?: "false">
+<cfscript>
+	// Look in the process env, the JVM properties and the server scope, servers differ in where they put env settings
+	javaSystem  = createObject( "java", "java.lang.System" );
+	envCoverage = javaSystem.getEnv( "TESTBOX_COVERAGE" );
+	if ( isNull( envCoverage ) ) {
+		envCoverage = javaSystem.getProperty( "TESTBOX_COVERAGE" );
+	}
+	if ( isNull( envCoverage ) && structKeyExists( server, "system" ) && structKeyExists( server.system, "environment" ) ) {
+		envCoverage = server.system.environment[ "TESTBOX_COVERAGE" ] ?: nullValue();
+	}
+	if ( isNull( envCoverage ) || !isBoolean( envCoverage ) ) {
+		envCoverage = "false";
+	}
+</cfscript>
 <cfparam name="url.coverageEnabled"					default="#envCoverage#" type="boolean">
 <cfparam name="url.coveragePathToCapture"			default="#expandPath( '/testbox/system/' )#">
 <cfparam name="url.coverageWhitelist"				default="">
