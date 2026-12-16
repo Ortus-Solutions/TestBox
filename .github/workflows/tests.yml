@@ -79,6 +79,7 @@ jobs:
           output: both
           badge: true
           indicators: true
+          hide_branch_rate: true
           hide_complexity: true
           thresholds: "50 85"
 

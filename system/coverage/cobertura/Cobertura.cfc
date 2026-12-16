@@ -33,9 +33,11 @@ component accessors=true {
 		variables.out = [];
 		emit( "<?xml version=""1.0"" encoding=""UTF-8""?>" );
 
-		var rateAttrs  = "line-rate=""#stats.lineRate#"" branch-rate=""0""";
-		var countAttrs = "lines-covered=""#stats.covered#"" lines-valid=""#stats.valid#""";
-		emit( "<coverage #rateAttrs# #countAttrs# complexity=""0"" version=""1.0"">" );
+		var rateAttrs   = "line-rate=""#stats.lineRate#"" branch-rate=""0""";
+		var countAttrs  = "lines-covered=""#stats.covered#"" lines-valid=""#stats.valid#""";
+		var branchAttrs = "branches-covered=""0"" branches-valid=""0""";
+		var stamp       = int( createObject( "java", "java.lang.System" ).currentTimeMillis() / 1000 );
+		emit( "<coverage #rateAttrs# #countAttrs# #branchAttrs# complexity=""0"" version=""1.0"" timestamp=""#stamp#"">" );
 		emit( "<sources>" );
 		emit( "<source>#xmlFormat( len( getSourceRoot() ) ? getSourceRoot() : "." )#</source>" );
 		emit( "</sources>" );
