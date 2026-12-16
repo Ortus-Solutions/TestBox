@@ -4,6 +4,11 @@
 component extends="testbox.system.BaseSpec" {
 
 	function run(){
+		// Code coverage is BoxLang only, nothing to test on other engines
+		if ( !structKeyExists( server, "boxlang" ) ) {
+			return;
+		}
+
 		describe( "Cobertura XML generator", function(){
 			beforeEach( function(){
 				variables.coverage = newCoverage();

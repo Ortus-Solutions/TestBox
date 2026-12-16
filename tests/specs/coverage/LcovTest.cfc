@@ -4,6 +4,11 @@
 component extends="testbox.system.BaseSpec" {
 
 	function run(){
+		// Code coverage is BoxLang only, nothing to test on other engines
+		if ( !structKeyExists( server, "boxlang" ) ) {
+			return;
+		}
+
 		describe( "LCOV generator", function(){
 			beforeEach( function(){
 				variables.coverage = queryNew( "filePath,lineData", "varchar,object" );
