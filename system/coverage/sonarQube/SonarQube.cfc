@@ -77,7 +77,11 @@ component accessors=true {
 	 * Create the folder of a file path, with its parents, when it does not exist yet
 	 */
 	private function makeFolder( required string filePath ){
-		directoryCreate( getDirectoryFromPath( arguments.filePath ), true, true );
+		directoryCreate(
+			getDirectoryFromPath( arguments.filePath ),
+			true,
+			true
+		);
 	}
 
 }
