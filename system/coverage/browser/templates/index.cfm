@@ -62,7 +62,7 @@
 						<th data-sort="string"><span class="btn btn-link">Path</span></th>
 						<th data-sort="int" data-sort-onload=yes data-sort-default="asc"><span class="btn btn-link">Coverage <i class="arrow fas fa-arrow-down"></i></span></th>
 					</tr>
-				<thead>
+				</thead>
 				<tbody>
 					<cfloop query="qryCoverageDataSorted">
 					<cfset percentage = numberFormat( percCoverage * 100, '9.9' )>
