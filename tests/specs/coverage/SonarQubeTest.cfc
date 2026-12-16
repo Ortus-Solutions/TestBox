@@ -7,7 +7,7 @@ component extends="testbox.system.BaseSpec" {
 		describe( "SonarQube XML generator", function(){
 			beforeEach( function(){
 				variables.coverage = queryNew( "filePath,lineData", "varchar,object" );
-				var calcLines = { "2" : 3, "5" : 0 };
+				var calcLines      = { "2" : 3, "5" : 0 };
 				addRow( "/src/Calc.bx", calcLines );
 				var otherLines = { "1" : 1 };
 				addRow( "/src/Other.bx", otherLines );
