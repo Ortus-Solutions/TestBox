@@ -7,7 +7,7 @@ component extends="testbox.system.BaseSpec" {
 		describe( "Cobertura XML generator", function(){
 			beforeEach( function(){
 				variables.coverage = newCoverage();
-				var calcLines = { "2" : 3, "5" : 0 };
+				var calcLines      = { "2" : 3, "5" : 0 };
 				addRow( "Calc.bx", calcLines );
 				var modelLines = { "1" : 1, "2" : 1 };
 				addRow( "models/User.bx", modelLines );
@@ -47,7 +47,7 @@ component extends="testbox.system.BaseSpec" {
 
 			it( "builds an empty document when there is no coverage data", function(){
 				var empty = newCoverage();
-				var doc = xmlParse( cobertura.generateXML( empty ) );
+				var doc   = xmlParse( cobertura.generateXML( empty ) );
 
 				expect( doc.coverage.XMLAttributes[ "lines-valid" ] ).toBe( 0 );
 				expect( structKeyExists( doc.coverage.packages, "package" ) ).toBeFalse();
