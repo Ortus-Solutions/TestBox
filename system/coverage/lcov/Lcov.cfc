@@ -30,11 +30,22 @@ component accessors=true {
 
 		// If there is an output path, write it to a file
 		if ( len( arguments.outputPath ) ) {
-			directoryCreate( getDirectoryFromPath( arguments.outputPath ), true, true );
+			makeFolder( arguments.outputPath );
 			fileWrite( arguments.outputPath, lcov );
 		}
 
 		return lcov;
+	}
+
+	/**
+	 * Create the folder of a file path, with its parents, when it does not exist yet
+	 */
+	private function makeFolder( required string filePath ){
+		var folder = getDirectoryFromPath( arguments.filePath );
+
+		if ( !directoryExists( folder ) ) {
+			createObject( "java", "java.io.File" ).init( folder ).mkdirs();
+		}
 	}
 
 	/**
@@ -67,7 +78,9 @@ component accessors=true {
 
 		for ( var lineNumber in arguments.lineData ) {
 			var value = arguments.lineData[ lineNumber ];
-			arrayAppend( lines, { line : val( lineNumber ), hits : value > 0 ? int( value ) : 0 } );
+			var hits  = value > 0 ? int( value ) : 0;
+			var entry = { line : val( lineNumber ), hits : hits };
+			arrayAppend( lines, entry );
 		}
 		arraySort( lines, function( a, b ){
 			return sgn( a.line - b.line );

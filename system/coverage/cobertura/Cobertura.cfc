@@ -48,11 +48,22 @@ component accessors=true {
 
 		// If there is an output path, write it to a file
 		if ( len( arguments.XMLOutputPath ) ) {
-			directoryCreate( getDirectoryFromPath( arguments.XMLOutputPath ), true, true );
+			makeFolder( arguments.XMLOutputPath );
 			fileWrite( arguments.XMLOutputPath, xml );
 		}
 
 		return xml;
+	}
+
+	/**
+	 * Create the folder of a file path, with its parents, when it does not exist yet
+	 */
+	private function makeFolder( required string filePath ){
+		var folder = getDirectoryFromPath( arguments.filePath );
+
+		if ( !directoryExists( folder ) ) {
+			createObject( "java", "java.io.File" ).init( folder ).mkdirs();
+		}
 	}
 
 	/**
@@ -113,7 +124,9 @@ component accessors=true {
 
 		for ( var lineNumber in arguments.lineData ) {
 			var value = arguments.lineData[ lineNumber ];
-			arrayAppend( lines, { line : val( lineNumber ), hits : value > 0 ? int( value ) : 0 } );
+			var hits  = value > 0 ? int( value ) : 0;
+			var entry = { line : val( lineNumber ), hits : hits };
+			arrayAppend( lines, entry );
 		}
 		arraySort( lines, function( a, b ){
 			return sgn( a.line - b.line );
@@ -144,12 +157,15 @@ component accessors=true {
 	 */
 	private string function getPackageName( required string path ){
 		var clean = replace( arguments.path, "\", "/", "all" );
+		var parts = listToArray( clean, "/" );
 
-		if ( listLen( clean, "/" ) < 2 ) {
+		if ( arrayLen( parts ) < 2 ) {
 			return ".";
 		}
 
-		return replace( listDeleteAt( clean, listLen( clean, "/" ), "/" ), "/", ".", "all" );
+		arrayDeleteAt( parts, arrayLen( parts ) );
+
+		return arrayToList( parts, "." );
 	}
 
 	/**

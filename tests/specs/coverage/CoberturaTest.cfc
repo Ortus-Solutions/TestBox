@@ -8,9 +8,9 @@ component extends="testbox.system.BaseSpec" {
 			beforeEach( function(){
 				variables.coverage = newCoverage();
 				var calcLines = { "2" : 3, "5" : 0 };
-				addRow( "Calc.bx", calcLines, 1, 2, 0.5 );
+				addRow( "Calc.bx", calcLines );
 				var modelLines = { "1" : 1, "2" : 1 };
-				addRow( "models/User.bx", modelLines, 2, 2, 1 );
+				addRow( "models/User.bx", modelLines );
 				variables.cobertura = new system.coverage.cobertura.Cobertura();
 				variables.cobertura.setSourceRoot( "/src" );
 			} );
@@ -80,17 +80,24 @@ component extends="testbox.system.BaseSpec" {
 	}
 
 	/**
-	 * Add a file row to the coverage query
+	 * Add a file row, working out its totals from the lines
 	 */
-	private function addRow( path, lines, covered, executable, perc ){
+	private function addRow( path, lines ){
+		var covered = 0;
+		for ( var line in lines ) {
+			if ( lines[ line ] > 0 ) {
+				covered = covered + 1;
+			}
+		}
+
 		var q = variables.coverage;
 		queryAddRow( q );
 		querySetCell( q, "filePath", "/src/" & path );
 		querySetCell( q, "relativeFilePath", path );
 		querySetCell( q, "lineData", lines );
 		querySetCell( q, "numCoveredLines", covered );
-		querySetCell( q, "numExecutableLines", executable );
-		querySetCell( q, "percCoverage", perc );
+		querySetCell( q, "numExecutableLines", structCount( lines ) );
+		querySetCell( q, "percCoverage", covered / structCount( lines ) );
 	}
 
 }
