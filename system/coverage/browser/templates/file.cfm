@@ -1,67 +1,63 @@
+<cfscript>
+	missed     = fileData.numExecutableLines - fileData.numCoveredLines
+	tone       = percentToTone( percentage )
+	sourceJSON = scriptSafe( serializeJSON( listToArray( replace( fileContents, char( 13 ), "", "all" ), char( 10 ), true ) ) )
+	hitsJSON   = scriptSafe( lineHits )
+	folder     = getDirectoryFromPath( fileData.relativeFilePath )
+	hasError   = len( fileData.compileError ?: "" )
+	headerBack = '<a class="btn btn-outline-secondary btn-sm" href="#relPathToRoot#index.html"><svg class="tb-icon" aria-hidden="true" style="transform:scaleX(-1)"><use href="##i-chevron-right"/></svg> All files</a>'
+</cfscript>
 <cfoutput>
-	<!DOCTYPE html>
-	<html>
-		<head>
-			<meta charset="utf-8">
-			<title>#fileData.relativeFilePath#</title>
+<!DOCTYPE html>
+<html lang="en" data-bs-theme="light">
+<head>
+	<cfinclude template="head.cfm">
+	<title>#encodeForHtml( fileData.relativeFilePath )# | Code Coverage | TestBox</title>
+</head>
+<body>
+	#asset( "vendor/icons.svg" )#
+	<main class="container-xl tb-report">
+		<cfinclude template="header.cfm">
 
-			<link rel="stylesheet" href="#relPathToRoot#assets/css/syntaxhighlighter.css">
-			<link rel="stylesheet" href="#relPathToRoot#assets/css/main.css">
-			<script src="#relPathToRoot#assets/js/jquery-3.3.1.min.js"></script>
-			<script src="#relPathToRoot#assets/js/popper.min.js"></script>
-			<script src="#relPathToRoot#assets/js/bootstrap.min.js"></script>
-			<script src="#relPathToRoot#assets/js/stupidtable.min.js"></script>
-			<script src="#relPathToRoot#assets/js/syntaxhighlighter.js"></script>
-			<script src="#relPathToRoot#assets/js/fontawesome.js"></script>
-			
-			<script>
-				$( document ).ready( function(){
-					var lineNumbersBGColorsJSON = #lineNumbersBGColorsJSON#;
-					$.each( lineNumbersBGColorsJSON, function( key, value ) {
-						$( `td.gutter > div.line.number${key}` ).addClass( `text-light bg-${value}` );
-					});
-				});
-			</script>
+		<nav class="cv-crumb mb-2 text-body-secondary" aria-label="Breadcrumb">
+			<a href="#relPathToRoot#index.html">all files</a><cfloop list="#fileData.relativeFilePath#" delimiters="/" item="part" index="i"> / <cfif i == listLen( fileData.relativeFilePath, "/" )><span class="text-body">#encodeForHtml( part )#</span><cfelse>#encodeForHtml( part )#</cfif></cfloop>
+		</nav>
 
-		</head>
-		<body>
-			<div class="container-fluid my-3">
-				<table class="table-borderless mx-auto">
-					<thead>
-						<tr>
-							<th class="h2 text-right pr-3">
-								#fileData.relativeFilePath#
-							</th>
-							<th style="width: 300px">
-								<div class="progress position-relative" style="line-height: 2.5rem;font-size: 1.5rem; height:40px;">
-									<div class="progress-bar bg-#percentToContextualClass( percentage )#" role="progressbar" style="width: #percentage#%" aria-valuenow="#percentage#" aria-valuemin="0" aria-valuemax="100"></div>
-									<div class="progress-bar bg-secondary" role="progressbar" style="width: #100-percentage#%" aria-valuenow="#100-percentage#" aria-valuemin="0" aria-valuemax="100"></div>
-									<span class="justify-content-center text-light d-flex position-absolute w-100">#percentage#% coverage</span>
-								</div>
-							</th>
-						</tr>
-					</thead>
-					<tbody>
-						<tr>
-							<td>
-								<a href="javascript:history.back()"><button type="button" class="btn btn-secondary btn-sm my-1"><i class="fas fa-angle-double-left"></i> Back</button></a>
-							</td>
-							<td>
-								&nbsp;
-							</td>
-						</tr>
-					</tbody>
-				</table>
-				<cfif structKeyExists( fileData, "compileError" ) AND !isNull( fileData.compileError ) AND len( fileData.compileError )>
-					<!--- A file we could not compile has no measurable lines: show the engine's own error across the full width --->
-					<div class="alert alert-danger" role="alert" style="white-space: pre-wrap;">#encodeForHtml( fileData.compileError )#</div>
-				</cfif>
-				<hr width="100%">
+		<section class="cv-hero cv-#tone#">
+			<div class="cv-ring cv-ring--sm" style="--p:#percentage#"><div><span><b>#percentage#%</b></span></div></div>
+			<div>
+				<h1 class="h5 mb-1 text-body tb-mono">#encodeForHtml( listLast( fileData.relativeFilePath, "/" ) )#</h1>
+				<div class="progress cv-bar mb-2 cv-bar--wide"><div class="progress-bar cv-fill-#tone#" style="width:#percentage#%"></div></div>
+				<div class="d-flex flex-wrap gap-2 align-items-center">
+					<span class="tb-chip tb-chip--plain tb-num">#fileData.numCoveredLines# covered</span>
+					<span class="tb-chip tb-chip--plain tb-num">#missed# missed</span>
+					<span class="tb-chip tb-chip--plain tb-num">#fileData.numExecutableLines# executable</span>
+					<cfif missed GT 0>
+						<button type="button" class="btn btn-sm btn-danger ms-auto" id="cv-next">
+							<svg class="tb-icon" aria-hidden="true"><use href="##i-arrow-repeat"/></svg> Next missed line <span class="tb-kbd">N</span>
+						</button>
+					</cfif>
+				</div>
+			</div>
+		</section>
 
-<script type="text/syntaxhighlighter" class="brush: #brush#"><![CDATA[
-#fileContents#
-]]></script>
+		<cfif hasError>
+			<div class="alert alert-danger cv-error" role="alert">#encodeForHtml( fileData.compileError )#</div>
+		</cfif>
+
+		<div class="cv-legend mb-2">
+			<span><span class="cv-sw cv-fill-good"></span>Covered, hit count beside the line number</span>
+			<span><span class="cv-sw cv-fill-bad"></span>Never executed</span>
+			<span><span class="cv-sw cv-sw--plain"></span>Not executable</span>
 		</div>
-	</body>
+		<div class="cv-card"><pre class="cv-code" id="cv-code" aria-label="Source of #encodeForHtml( fileData.relativeFilePath )# with line coverage"></pre></div>
+	</main>
+	<script>#asset( "vendor/prism.min.js" )#</script>
+	<script>
+		window.CV = { lang: "#language#", source: #sourceJSON#, hits: #hitsJSON# }
+	</script>
+	<cfinclude template="browser.js.cfm">
+	<cfinclude template="file.js.cfm">
+</body>
 </html>
 </cfoutput>

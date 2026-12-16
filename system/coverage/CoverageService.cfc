@@ -196,6 +196,10 @@ component accessors="true" {
 			}
 		}
 
+		// coverageThresholds is the correctly spelled name, coverageTresholds is kept for existing configs
+		if ( structKeyExists( opts, "coverageThresholds" ) && !isNull( opts.coverageThresholds ) ) {
+			opts.coverageTresholds = opts.coverageThresholds;
+		}
 		if ( !structKeyExists( opts, "coverageTresholds" ) || isNull( opts.coverageTresholds ) ) {
 			opts.coverageTresholds = {};
 		}
@@ -205,6 +209,7 @@ component accessors="true" {
 		if ( !structKeyExists( opts.coverageTresholds, "bad" ) || isNull( opts.coverageTresholds.bad ) ) {
 			opts.coverageTresholds.bad = 50;
 		}
+		opts.coverageThresholds = opts.coverageTresholds;
 
 		if ( !structKeyExists( opts, "pathToCapture" ) || isNull( opts.pathToCapture ) ) {
 			opts.pathToCapture = "";
