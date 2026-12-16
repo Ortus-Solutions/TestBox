@@ -31,11 +31,11 @@ component accessors=true {
 	 * @return generated XML string
 	 */
 	string function generateXML( required query qryCoverageData, string XMLOutputPath = "" ){
-		var coverageXML = xmlNew();
-		var rootNode    = xmlElemNew( coverageXML, "coverage" );
 		// Attach the root to the document BEFORE adding children. BoxLang reports an element as a
 		// DOCUMENT node until it is attached, so XMLChildren fails on it. Re-read the root from the
 		// document so we append to the attached node on every engine.
+		var coverageXML                     = xmlNew();
+		var rootNode                        = xmlElemNew( coverageXML, "coverage" );
 		coverageXML.xmlRoot                 = rootNode;
 		rootNode                            = coverageXML.xmlRoot;
 		rootNode.XMLAttributes[ "version" ] = 1;

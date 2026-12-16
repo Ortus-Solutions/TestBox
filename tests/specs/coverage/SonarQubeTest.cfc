@@ -6,26 +6,16 @@ component extends="testbox.system.BaseSpec" {
 	function run(){
 		describe( "SonarQube XML generator", function(){
 			beforeEach( function(){
+				variables.coverage = queryNew( "filePath,lineData", "varchar,object" );
+				var calcLines = { "2" : 3, "5" : 0 };
+				addRow( "/src/Calc.bx", calcLines );
+				var otherLines = { "1" : 1 };
+				addRow( "/src/Other.bx", otherLines );
 				variables.sonarQube = new system.coverage.sonarQube.SonarQube();
-				variables.coverage  = queryNew( "filePath,lineData", "varchar,object" );
-				queryAddRow(
-					variables.coverage,
-					{
-						filePath : "/src/Calc.bx",
-						lineData : { "2" : 3, "5" : 0 }
-					}
-				);
-				queryAddRow(
-					variables.coverage,
-					{
-						filePath : "/src/Other.bx",
-						lineData : { "1" : 1 }
-					}
-				);
 			} );
 
 			it( "builds a coverage document with one file node per row", function(){
-				var doc = xmlParse( sonarQube.generateXML( coverage ) );
+				var doc = xmlParse( sonarQube.generateXML( variables.coverage ) );
 
 				expect( doc.coverage.XMLAttributes.version ).toBe( 1 );
 				expect( arrayLen( doc.coverage.file ) ).toBe( 2 );
@@ -34,7 +24,7 @@ component extends="testbox.system.BaseSpec" {
 			} );
 
 			it( "marks each line as covered or not by its run count", function(){
-				var doc   = xmlParse( sonarQube.generateXML( coverage ) );
+				var doc   = xmlParse( sonarQube.generateXML( variables.coverage ) );
 				var lines = doc.coverage.file[ 1 ].lineToCover;
 
 				expect( arrayLen( lines ) ).toBe( 2 );
@@ -48,7 +38,8 @@ component extends="testbox.system.BaseSpec" {
 			} );
 
 			it( "builds an empty coverage document when there is no coverage data", function(){
-				var doc = xmlParse( sonarQube.generateXML( queryNew( "filePath,lineData", "varchar,object" ) ) );
+				var empty = queryNew( "filePath,lineData", "varchar,object" );
+				var doc   = xmlParse( sonarQube.generateXML( empty ) );
 
 				expect( doc.coverage.XMLAttributes.version ).toBe( 1 );
 				expect( structKeyExists( doc.coverage, "file" ) ).toBeFalse();
@@ -57,7 +48,7 @@ component extends="testbox.system.BaseSpec" {
 			it( "writes the XML to the output path when one is given", function(){
 				var target = getTempFile( getTempDirectory(), "sonar" );
 				try {
-					sonarQube.generateXML( coverage, target );
+					sonarQube.generateXML( variables.coverage, target );
 
 					var doc = xmlParse( fileRead( target ) );
 					expect( arrayLen( doc.coverage.file ) ).toBe( 2 );
@@ -71,12 +62,22 @@ component extends="testbox.system.BaseSpec" {
 			it( "can format the XML for readability", function(){
 				sonarQube.setFormatXML( true );
 
-				var xml = sonarQube.generateXML( coverage );
+				var xml = sonarQube.generateXML( variables.coverage );
 
 				expect( xml ).toInclude( "lineToCover" );
 				expect( arrayLen( xmlParse( xml ).coverage.file ) ).toBe( 2 );
 			} );
 		} );
+	}
+
+	/**
+	 * Add a file row to the coverage query
+	 */
+	private function addRow( path, lines ){
+		var q = variables.coverage;
+		queryAddRow( q );
+		querySetCell( q, "filePath", path );
+		querySetCell( q, "lineData", lines );
 	}
 
 }
