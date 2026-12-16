@@ -161,43 +161,46 @@ component accessors=true {
 					"valid"   : 0
 				};
 			}
-			var group      = byFolder[ folder ];
-			var executable = row.numExecutableLines;
+			var group = byFolder[ folder ];
 			arrayAppend(
 				group.files,
 				{
 					"path"         : row.relativeFilePath,
 					"name"         : listLast( row.relativeFilePath, "/" ),
 					"covered"      : row.numCoveredLines,
-					"valid"        : executable,
+					"valid"        : row.numExecutableLines,
 					"percent"      : row.percCoverage * 100,
 					"compileError" : ( isNull( row.compileError ) ? "" : row.compileError )
 				}
 			);
 			group.covered += row.numCoveredLines;
-			group.valid   += executable;
+			group.valid   += row.numExecutableLines;
 		}
 
-		var groups = byFolder
-			.keyArray()
-			.sort( function( a, b ){
-				if ( a == "." ) {
-					return -1;
+		var folders = byFolder.keyArray();
+		arraySort( folders, function( a, b ){
+			if ( a == "." ) {
+				return -1;
+			}
+			if ( b == "." ) {
+				return 1;
+			}
+			return compareNoCase( a, b );
+		} );
+
+		var groups = [];
+		for ( var folderName in folders ) {
+			var thisGroup = byFolder[ folderName ];
+			arraySort( thisGroup.files, function( a, b ){
+				if ( a.percent == b.percent ) {
+					return compareNoCase( a.name, b.name );
 				}
-				if ( b == "." ) {
-					return 1;
-				}
-				return compareNoCase( a, b );
-			} )
-			.map( function( folder ){
-				var group = byFolder[ folder ];
-				arraySort( group.files, function( a, b ){
-					return a.percent < b.percent ? -1 : ( a.percent > b.percent ? 1 : compareNoCase( a.name, b.name ) );
-				} );
-				group.percent = group.valid ? ( group.covered / group.valid ) * 100 : 0;
-				group.tone    = percentToTone( group.percent );
-				return group;
+				return a.percent < b.percent ? -1 : 1;
 			} );
+			thisGroup.percent = thisGroup.valid ? ( thisGroup.covered / thisGroup.valid ) * 100 : 0;
+			thisGroup.tone    = percentToTone( thisGroup.percent );
+			arrayAppend( groups, thisGroup );
+		}
 
 		return groups;
 	}

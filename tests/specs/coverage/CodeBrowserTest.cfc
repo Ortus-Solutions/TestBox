@@ -85,8 +85,8 @@ component extends="testbox.system.BaseSpec" {
 			it( "generates a self contained index and a page for each file", function(){
 				var out = getTempDirectory() & "tb-cov-#createUUID()#/";
 				var src = getTempDirectory() & "tb-cov-src-#createUUID()#/";
-				directoryCreate( src & "models", true, true );
-				fileWrite( src & "models/User.bx", "x = 1" & chr( 10 ) & "y = 2" );
+				directoryCreate( src );
+				fileWrite( src & "User.bx", "x = 1" & chr( 10 ) & "y = 2" );
 
 				var qry = queryNew(
 					"filePath,relativeFilePath,numLines,numCoveredLines,numExecutableLines,percCoverage,lineData,compileError",
@@ -95,8 +95,8 @@ component extends="testbox.system.BaseSpec" {
 				queryAddRow(
 					qry,
 					{
-						"filePath"           : src & "models/User.bx",
-						"relativeFilePath"   : "models/User.bx",
+						"filePath"           : src & "User.bx",
+						"relativeFilePath"   : "User.bx",
 						"numLines"           : 2,
 						"numCoveredLines"    : 1,
 						"numExecutableLines" : 2,
@@ -115,13 +115,13 @@ component extends="testbox.system.BaseSpec" {
 				try {
 					browser.generateBrowser( qry, stats, out );
 					var index = fileRead( out & "index.html" );
-					var page  = fileRead( out & "models/User.bx.html" );
+					var page  = fileRead( out & "User.bx.html" );
 
 					expect( index ).toInclude( "Project coverage" );
 					expect( index ).toInclude( "50%" );
 					expect( index ).notToInclude( "<link " );
 					expect( index ).notToInclude( "<script src=" );
-					expect( page ).toInclude( "../index.html" );
+					expect( page ).toInclude( "href=""index.html""" );
 					expect( page ).toInclude( "Next missed line" );
 				} finally {
 					directoryDelete( out, true );
