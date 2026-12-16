@@ -9,6 +9,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [7.3.0] - 2026-12-16
+
 ### Added
 
 - Code coverage can write a **Cobertura XML** report (`coverage.cobertura.XMLOutputPath`) and an **LCOV** tracefile (`coverage.lcov.outputPath`), the formats read by GitHub Actions coverage reporters, Codecov, GitLab and most code quality services. The HTML and streaming runners accept them as `coverageCoberturaXMLOutputPath` and `coverageLcovOutputPath`.
@@ -191,7 +193,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - TESTBOX-400 Drop Adobe 2018 support
 
-[unreleased]: https://github.com/Ortus-Solutions/TestBox/compare/v7.2.2...HEAD
+[unreleased]: https://github.com/Ortus-Solutions/TestBox/compare/v7.3.0...HEAD
+[7.3.0]: https://github.com/Ortus-Solutions/TestBox/compare/v7.2.2...v7.3.0
 [7.2.2]: https://github.com/Ortus-Solutions/TestBox/compare/v7.2.1...v7.2.2
 [7.2.1]: https://github.com/Ortus-Solutions/TestBox/compare/v7.2.0...v7.2.1
 [7.2.0]: https://github.com/Ortus-Solutions/TestBox/compare/v7.1.0...v7.2.0
