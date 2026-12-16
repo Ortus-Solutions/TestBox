@@ -1,0 +1,25 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Coverage exports</title>
+<style>
+html,body{margin:0;height:100%;background:#0b1220;color:#e8eefc;font-family:system-ui,sans-serif;overflow:hidden}
+.wrap{padding:34px 40px;height:100%;box-sizing:border-box;background:radial-gradient(900px 500px at 50% 0,#16304f 0,#0b1220 70%)}
+h2{margin:0 0 6px;font-size:34px;letter-spacing:-.01em}h2 b{color:#33cfff}
+p{margin:0 0 22px;color:#8aa0bf;font-size:18px}
+.cols{display:grid;grid-template-columns:repeat(3,1fr);gap:20px;height:calc(100% - 100px)}
+.col{background:#0f1b2d;border:1px solid #243752;border-radius:12px;overflow:hidden;display:flex;flex-direction:column;opacity:0;transform:translateY(18px);animation:up .7s forwards}
+.col:nth-child(2){animation-delay:.9s}.col:nth-child(3){animation-delay:1.8s}.col:nth-child(1){animation-delay:.1s}
+.hd{display:flex;justify-content:space-between;align-items:center;padding:12px 16px;background:#16263d;font-weight:700}
+.hd small{color:#8aa0bf;font-weight:500}
+.hd .t{color:#75cc39}
+pre{margin:0;padding:14px 16px;font:13px/1.5 ui-monospace,Menlo,Consolas,monospace;color:#c7d6ee;white-space:pre;overflow:hidden;flex:1}
+.k{color:#33cfff}.v{color:#fdc02e}
+@keyframes up{to{opacity:1;transform:none}}
+</style></head><body><div class="wrap">
+<h2>One run, <b>every format</b></h2><p>Written next to your report. Feed them to the tools you already use.</p>
+<div class="cols" id="cols"></div></div>
+<script src="../out/exports-data.js"></script>
+<script>
+const esc=s=>s.replace(/&/g,'&amp;').replace(/</g,'&lt;')
+const mark=(s)=>esc(s).replace(/(&lt;\/?[a-zA-Z]+)/g,'<span class="k">$1</span>').replace(/(line-rate|lines-covered|lines-valid|hits|number|path|lineNumber|covered|version|filename|name)=/g,'<span class="v">$1</span>=')
+document.getElementById('cols').innerHTML=EXPORTS.map(e=>`<div class="col"><div class="hd"><span>${e.name}</span><small>${e.file}</small></div><pre>${e.lang==='lcov'?esc(e.text).replace(/^(SF|LF|LH|DA):/gm,'<span class="k">$1</span>:'):mark(e.text)}</pre></div>`).join('')
+</script></body></html>

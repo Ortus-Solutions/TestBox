@@ -1,0 +1,112 @@
+/**
+ * Step 2: films every scene with bx-playwright. Each scene is a recording of 1280x720 that lasts exactly as long as
+ * out/timings.json says (the voice-over decides), written to out/scenes/<id>.webm.
+ *
+ * Needs: boxlang narrate.bxs, boxlang capture/suite.bxs and boxlang capture/github.bxs run first.
+ * Usage: boxlang record.bxs [--only=05-browser]
+ */
+root = getDirectoryFromPath( getCurrentTemplatePath() )
+args = cliGetArgs().options
+timings = jsonDeserialize( fileRead( root & "out/timings.json" ) )
+data = "file://" & root & "out/data/"
+scenes = "file://" & root & "scenes/"
+trim = 0.6 // seconds of the page opening that the render step cuts off
+
+// The exports scene shows the head of the real report files
+function head( file, lines ){
+	return fileRead( root & "out/data/" & file ).listToArray( char( 10 ) ).slice( 1, lines ).toList( char( 10 ) )
+}
+fileWrite(
+	root & "out/exports-data.js",
+	"const EXPORTS=" & jsonSerialize( [
+		{ name : "Cobertura", file : "cobertura.xml", lang : "xml", text : head( "cobertura.xml", 14 ) },
+		{ name : "LCOV", file : "lcov.info", lang : "lcov", text : head( "lcov.info", 22 ) },
+		{ name : "SonarQube", file : "sonar.xml", lang : "xml", text : head( "sonar.xml", 14 ) }
+	] )
+)
+
+/** Film one scene: run the moves, then hold the last frame until the scene is as long as the voice-over needs. */
+function film( id, url, moves ){
+	if( structKeyExists( args, "only" ) && args.only != id ){
+		return
+	}
+	var duration = timings.filter( ( t ) => t.id == id )[ 1 ].duration + trim
+	var dir = root & "out/rec/" & id
+	if( directoryExists( dir ) ) directoryDelete( dir, true )
+	directoryCreate( dir, true, true )
+	var started = getTickCount()
+	var pw = playwright( "hd", { artifacts : { video : "on", directory : dir }, contextOptions : { recordVideoSize : { width : 1280, height : 720 } } } )
+	var context = pw.newContext( { viewport : { width : 1280, height : 720 } } )
+	var page = context.newPage()
+	page.visit( url )
+	moves( page )
+	var left = duration * 1000 - ( getTickCount() - started )
+	if( left > 0 ) page.wait( left )
+	context.close()
+	pw.close()
+	var webm = directoryList( dir, true, "path", "*.webm" )[ 1 ]
+	directoryCreate( root & "out/scenes", true, true )
+	fileMove( webm, root & "out/scenes/" & id & ".webm" )
+	println( id & ": " & numberFormat( ( getTickCount() - started ) / 1000, "0.0" ) & " s" )
+}
+
+// 1. Opening card
+film( "01-open", scenes & "card.html?k=open", ( page ) => {} )
+
+// 2. The command, with the profiler switch called out
+film( "02-run", scenes & "terminal.html?m=type", ( page ) => {} )
+
+// 3. The real CLI output scrolls and lands on the total
+film( "03-cli", scenes & "terminal.html?m=run", ( page ) => {} )
+
+// 4. The HTML report: coverage card, details, dark theme
+film( "04-card", data & "results.html", ( page ) => {
+	page.wait( 900 )
+	page.evaluate( "document.querySelector('.tb-coverage').scrollIntoView({block:'start'})" )
+	page.wait( 1700 )
+	page.evaluate( "[...document.querySelectorAll('.tb-coverage button')].find(b=>/Details/.test(b.textContent)).click()" )
+	page.wait( 2400 )
+	page.evaluate( "window.scrollBy({top:260,behavior:'smooth'})" )
+	page.wait( 1700 )
+	page.evaluate( "window.scrollBy({top:-260,behavior:'smooth'})" )
+	page.wait( 1000 )
+	page.evaluate( "[...document.querySelectorAll('.tb-theme button')].pop()?.click()" )
+	page.wait( 800 )
+} )
+
+// 5. The coverage browser: filter, fold, open a file, jump to missed lines, dark theme
+film( "05-browser", data & "browser/index.html", ( page ) => {
+	page.wait( 1000 )
+	page.type( "##cv-q", "mock", 120 )
+	page.wait( 1000 )
+	page.fill( "##cv-q", "" )
+	page.evaluate( "document.getElementById('cv-q').dispatchEvent(new Event('input'))" )
+	page.wait( 300 )
+	page.evaluate( "document.querySelector('##cv-levels [data-f=bad]').click()" )
+	page.wait( 1200 )
+	page.evaluate( "document.querySelector('##cv-levels [data-f=all]').click()" )
+	page.wait( 400 )
+	page.evaluate( "document.getElementById('cv-collapse').click()" )
+	page.wait( 900 )
+	page.evaluate( "document.getElementById('cv-expand').click()" )
+	page.wait( 600 )
+	page.evaluate( "(()=>{const a=[...document.querySelectorAll('.cv-file a')].find(x=>/^(BaseSpec|MockBox|Assertion)\\.cfc$/.test(x.textContent.trim()))||document.querySelector('.cv-file[data-tone=mid] a');a.scrollIntoView({block:'center'});a.click()})()" )
+	page.wait( 1500 )
+	for( i = 1; i <= 3; i++ ){
+		page.press( "body", "n" )
+		page.wait( 900 )
+	}
+	page.evaluate( "[...document.querySelectorAll('.tb-theme button')].pop()?.click()" )
+	page.wait( 1400 )
+	page.press( "body", "n" )
+} )
+
+// 6. The exported reports
+film( "06-export", scenes & "exports.html", ( page ) => {} )
+
+// 7. CI: real captures of the pull request comment and the run artifacts
+film( "07-ci", scenes & "ci.html", ( page ) => {} )
+
+// 8. Closing card
+film( "08-close", scenes & "card.html?k=close", ( page ) => {} )
+println( "scenes in " & root & "out/scenes" )
