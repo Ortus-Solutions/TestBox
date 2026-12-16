@@ -14,7 +14,7 @@ tail = 1.0
 timings = []
 for( scene in cfg.scenes ){
 	spoken = audioSpeakCues(
-		text = scene.text,
+		text = scene.keyExists( "say" ) ? scene.say : scene.text,
 		voice = cfg.voice,
 		speed = cfg.speed * 1.0,
 		pauses = { sentence : 0.45, clause : 0.2, paragraph : 0.8 },

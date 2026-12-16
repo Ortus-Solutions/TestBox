@@ -4,10 +4,10 @@
  * music under the voice, masters the mix to a streaming loudness target, writes captions and muxes it all into one mp4.
  *
  * Needs: boxlang narrate.bxs and boxlang record.bxs first, and ffmpeg on the PATH (or `bx-audio ffmpeg install`).
- * Usage: boxlang render.bxs [--out=out/BoxLang-Code-Coverage-Trailer.mp4] [--bpm=96] [--target=streaming]
+ * Usage: boxlang render.bxs [--out=out/BoxLang-Code-Coverage-Trailer.mp4] [--bpm=96] [--music=out/music.wav] [--target=streaming]
  */
 root = getDirectoryFromPath( getCurrentTemplatePath() )
-settings = { out : root & "out/BoxLang-Code-Coverage-Trailer.mp4", bpm : 96, target : "streaming", fade : 0.3, trim : 0.6 }
+settings = { out : root & "out/BoxLang-Code-Coverage-Trailer.mp4", bpm : 128, music : root & "out/music.wav", target : "streaming", fade : 0.3, trim : 0.6 }
 settings.append( cliGetArgs().options )
 cfg = jsonDeserialize( fileRead( root & "scenes.json" ) )
 timings = jsonDeserialize( fileRead( root & "out/timings.json" ) )
@@ -72,7 +72,12 @@ function cue( bars ){
 	audioAdd( timeline = tl, sound = audioDrum( type = "kick", pitch = 0.5, decay = 3, level = 1 ), at = ( bars - 1 ) * bar, track = "drums", gainDb = -2 )
 	return audioRender( timeline = tl, tail = 1 )
 }
-music = audioFitTo( cue( max( 4, int( ceiling( total / bar ) ) ) ), total )
+if( fileExists( settings.music ) ){
+	// a ready-made track (see README: house.bxs from bx-audio), fitted to the picture length
+	music = audioFitTo( audioChannels( audioResample( audioLoad( settings.music ), sr ), 2 ), total )
+} else {
+	music = audioFitTo( cue( max( 4, int( ceiling( total / bar ) ) ) ), total )
+}
 
 // ---------------------------------------------------------------------------------------------------------------------------------
 // 3. Voice: each scene's line at its scene start, levelled for speech

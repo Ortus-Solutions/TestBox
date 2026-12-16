@@ -4,7 +4,7 @@ Scripts that build the TestBox trailers. This folder is not part of the publishe
 
 ## BoxLang Code Coverage trailer
 
-About 76 seconds, 1280x720, BoxLang only. The voice is Kokoro `heart` through [bx-audio](https://forgebox.io/view/bx-audio), the picture is filmed with [bx-playwright](https://forgebox.io/view/bx-playwright), and the music is a built-in bx-audio cue cut to the length of the picture.
+About 76 seconds, 1280x720, BoxLang only. The voice is Kokoro `heart` through [bx-audio](https://forgebox.io/view/bx-audio), the picture is filmed with [bx-playwright](https://forgebox.io/view/bx-playwright), and the music is the bx-audio `house.bxs` example (124 bpm) cut to the length of the picture. Without `out/music.wav` the render falls back to a built-in slow cue.
 
 | # | Scene | What you see | Narration |
 | - | ----- | ------------ | --------- |
@@ -62,3 +62,16 @@ The result is `out/BoxLang-Code-Coverage-Trailer.mp4`, plus `out/BoxLang-Code-Co
 | `record.bxs` | Films each scene with bx-playwright, scripted to the timings |
 | `render.bxs` | Cuts the scenes, builds the music, ducks it under the voice, masters and muxes |
 | `scenes/` | The title cards, terminal replay, exports panel and CI scene pages |
+
+## Pronunciation
+
+Each scene has `text` (captions and on-screen wording) and an optional `say` (what Kokoro speaks). Use `say` to respell words the voice gets wrong, for example `Box Lang`, `Code Pro-filer` and `Git Lab`.
+
+## Music
+
+```bash
+cd out
+boxlang ~/.boxlang/modules/bx-audio/examples/03-house/house.bxs --bars=40 --out=$PWD/music.wav
+```
+
+`render.bxs` picks up `out/music.wav` automatically, or pass `--music=<file>`.

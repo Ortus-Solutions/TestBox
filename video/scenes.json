@@ -5,13 +5,13 @@
 	"width": 1280,
 	"height": 720,
 	"scenes": [
-		{ "id": "01-open",    "min": 6,  "text": "Introducing code coverage in TestBox." },
-		{ "id": "02-run",     "min": 8,  "text": "Powered by the BoxLang code profiler. No agents, no instrumentation, no license to buy." },
+		{ "id": "01-open",    "min": 6,  "text": "Introducing BoxLang Code Coverage with TestBox.", "say": "Introducing Box Lang Code Coverage with TestBox." },
+		{ "id": "02-run",     "min": 8,  "text": "Powered by the BoxLang code profiler. No agents, no instrumentation, no license to buy.", "say": "Powered by the Box Lang Code Pro-filer. No agents, no instrumentation, no license to buy." },
 		{ "id": "03-cli",     "min": 9,  "text": "Run your suite as usual. TestBox counts every line your tests execute, and prints the total." },
-		{ "id": "04-card",    "min": 10, "text": "Your HTML report gets a coverage card, with your best and worst covered files one click away." },
+		{ "id": "04-card",    "min": 10, "text": "Your HTML report gets a coverage card, with your best and worst covered files one click away.", "say": "Your HTML report gets a coverage kard, with your best and worst covered files one click away." },
 		{ "id": "05-browser", "min": 15, "text": "Open the coverage browser. Filter by level, fold by folder, and see exactly which lines ran, and how often. Press N to jump to the next missed line." },
-		{ "id": "06-export",  "min": 9,  "text": "Export Cobertura, LCOV and SonarQube reports for any tool you already use." },
-		{ "id": "07-ci",      "min": 12, "text": "In CI, publish a coverage comment on every pull request, and keep the full report as an artifact." },
-		{ "id": "08-close",   "min": 7,  "text": "BoxLang Code Coverage. Know what your tests cover." }
+		{ "id": "06-export",  "min": 9,  "text": "Export Cobertura, LCOV and SonarQube reports for any tool you already use.", "say": "Export Co-Bear Tura, L C O V, and Sonar Cue reports for any tool you already use." },
+		{ "id": "07-ci",      "min": 14, "text": "In continuous integration, like GitHub Actions or GitLab, publish a coverage comment on every pull request, and keep the full report as an artifact.", "say": "In continuous integration, like GitHub Actions or Git Lab, publish a coverage comment on every pull request, and keep the full report as an artifact." },
+		{ "id": "08-close",   "min": 7,  "text": "BoxLang Code Coverage. Know what your tests cover.", "say": "Box Lang Code Coverage. Know what your tests cover." }
 	]
 }
