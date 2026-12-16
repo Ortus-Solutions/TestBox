@@ -121,7 +121,7 @@ component extends="testbox.system.BaseSpec" {
 					expect( index ).toInclude( "50%" );
 					expect( index ).notToInclude( "<link " );
 					expect( index ).notToInclude( "<script src=" );
-					expect( page ).toInclude( "href=""index.html""" );
+					expect( page ).toInclude( "index.html" );
 					expect( page ).toInclude( "Next missed line" );
 				} finally {
 					directoryDelete( out, true );

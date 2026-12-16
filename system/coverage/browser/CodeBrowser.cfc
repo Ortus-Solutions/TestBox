@@ -282,12 +282,7 @@ component accessors=true {
 	 * @json The JSON string
 	 */
 	string function scriptSafe( required string json ){
-		return replace(
-			arguments.json,
-			"</",
-			"<\/",
-			"all"
-		);
+		return json.replace( "</", "<\/", "all" );
 	}
 
 }
