@@ -41,25 +41,39 @@ component accessors=true {
 	 * The LCOV record for one file: its path, a DA entry for every executable line, then the totals
 	 */
 	private array function getRecord( required row ){
-		var lineNumbers = structKeyArray( arguments.row.lineData );
-		var linesHit    = 0;
-		var record      = [ "TN:", "SF:#arguments.row.filePath#" ];
+		var lines    = sortedLines( arguments.row.lineData );
+		var linesHit = 0;
+		var record   = [ "TN:", "SF:#arguments.row.filePath#" ];
 
-		arraySort( lineNumbers, "numeric" );
-		for ( var lineNumber in lineNumbers ) {
-			var value = arguments.row.lineData[ lineNumber ];
-			var hits  = value > 0 ? int( value ) : 0;
-			arrayAppend( record, "DA:#lineNumber#,#hits#" );
-			if ( hits ) {
+		for ( var entry in lines ) {
+			arrayAppend( record, "DA:#entry.line#,#entry.hits#" );
+			if ( entry.hits ) {
 				linesHit = linesHit + 1;
 			}
 		}
 
-		arrayAppend( record, "LF:#arrayLen( lineNumbers )#" );
+		arrayAppend( record, "LF:#arrayLen( lines )#" );
 		arrayAppend( record, "LH:#linesHit#" );
 		arrayAppend( record, "end_of_record" );
 
 		return record;
+	}
+
+	/**
+	 * The lines of a file as an array of { line, hits } in line order
+	 */
+	private array function sortedLines( required lineData ){
+		var lines = [];
+
+		for ( var lineNumber in arguments.lineData ) {
+			var value = arguments.lineData[ lineNumber ];
+			arrayAppend( lines, { line : val( lineNumber ), hits : value > 0 ? int( value ) : 0 } );
+		}
+		arraySort( lines, function( a, b ){
+			return sgn( a.line - b.line );
+		} );
+
+		return lines;
 	}
 
 }

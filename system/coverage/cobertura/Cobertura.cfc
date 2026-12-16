@@ -97,16 +97,29 @@ component accessors=true {
 		emit( "<methods/>" );
 		emit( "<lines>" );
 
-		var lineNumbers = structKeyArray( arguments.row.lineData );
-		arraySort( lineNumbers, "numeric" );
-		for ( var lineNumber in lineNumbers ) {
-			var value = arguments.row.lineData[ lineNumber ];
-			var hits  = value > 0 ? int( value ) : 0;
-			emit( "<line number=""#lineNumber#"" hits=""#hits#"" branch=""false""/>" );
+		for ( var entry in sortedLines( arguments.row.lineData ) ) {
+			emit( "<line number=""#entry.line#"" hits=""#entry.hits#"" branch=""false""/>" );
 		}
 
 		emit( "</lines>" );
 		emit( "</class>" );
+	}
+
+	/**
+	 * The lines of a file as an array of { line, hits } in line order
+	 */
+	private array function sortedLines( required lineData ){
+		var lines = [];
+
+		for ( var lineNumber in arguments.lineData ) {
+			var value = arguments.lineData[ lineNumber ];
+			arrayAppend( lines, { line : val( lineNumber ), hits : value > 0 ? int( value ) : 0 } );
+		}
+		arraySort( lines, function( a, b ){
+			return sgn( a.line - b.line );
+		} );
+
+		return lines;
 	}
 
 	/**
