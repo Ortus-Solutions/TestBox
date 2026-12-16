@@ -9,6 +9,13 @@ root = getDirectoryFromPath( getCurrentTemplatePath() )
 cfg = jsonDeserialize( fileRead( root & "scenes.json" ) )
 directoryCreate( root & "out/voice", true, true )
 
+function ffmpeg( line ){
+	bx:execute name="ffmpeg" arguments=line.listToArray( " " ) variable="result" errorVariable="failure" timeout=900;
+	if( !isNull( failure ) && failure.len() && !failure.findNoCase( "frame=" ) && failure.findNoCase( "error" ) ){
+		throw( message = "ffmpeg failed: " & failure.right( 600 ) )
+	}
+}
+
 lead = 0.6
 tail = 1.0
 timings = []
@@ -22,6 +29,14 @@ for( scene in cfg.scenes ){
 	)
 	wav = root & "out/voice/" & scene.id & ".wav"
 	audioSave( spoken.audio, wav )
+	if( scene.keyExists( "tight" ) && scene.tight ){
+		// the voice breaks mid-phrase on some lines; close every gap longer than 0.08 s so the line reads as one sentence
+		raw = root & "out/voice/" & scene.id & ".raw.wav"
+		fileMove( wav, raw )
+		ffmpeg( "-y -v error -i " & raw & " -af silenceremove=stop_periods=-1:stop_duration=0.08:stop_threshold=-30dB:stop_silence=0 " & wav )
+		fileDelete( raw )
+		spoken.audio = audioLoad( wav )
+	}
 	seconds = spoken.audio.getDurationSeconds()
 	duration = max( scene.min, ceiling( ( lead + seconds + tail ) * 10 ) / 10 )
 	timings.append( { id : scene.id, voice : seconds, duration : duration, lead : lead } )
