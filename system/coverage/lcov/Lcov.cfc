@@ -44,7 +44,7 @@ component accessors=true {
 		var folder = getDirectoryFromPath( arguments.filePath );
 
 		if ( !directoryExists( folder ) ) {
-			createObject( "java", "java.io.File" ).init( folder ).mkdirs();
+			directoryCreate( folder, true );
 		}
 	}
 
