@@ -9,6 +9,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Code coverage can write a **Cobertura XML** report (`coverage.cobertura.XMLOutputPath`) and an **LCOV** tracefile (`coverage.lcov.outputPath`), the formats read by GitHub Actions coverage reporters, Codecov, GitLab and most code quality services. The HTML and streaming runners accept them as `coverageCoberturaXMLOutputPath` and `coverageLcovOutputPath`.
+- The BoxLang CLI runner (`./run`) supports code coverage with `--coverage`, `--coverage-path`, `--coverage-whitelist`, `--coverage-blacklist`, `--coverage-browser-dir`, `--coverage-sonarqube-path`, `--coverage-cobertura-path` and `--coverage-lcov-path`. Start the run with `BOXLANG_CODEPROFILERENABLED=true`.
+- The code coverage browser, the HTML reporters' coverage card and the standalone coverage report share the new TestBox look. The browser is a self contained page set (no jQuery, Bootstrap 4 or SyntaxHighlighter files, nothing copied to an `assets` folder) with a coverage ring, stacked bar and threshold chips, files grouped by folder with a roll up for each folder, text and level filters, line level hit counts, Prism highlighting by language and a next missed line shortcut (`N`).
+- `coverageThresholds` (`good` default `85`, `bad` default `50`) sets the marks that color and filter the coverage reports. The old, misspelled `coverageTresholds` option still works.
+- The BoxLang CI jobs run with code coverage, publish the Cobertura, LCOV and HTML coverage reports as artifacts, and add a coverage summary to the job summary and the pull request.
+
+### Fixed
+
+- The coverage report writers (SonarQube, Cobertura and LCOV) create the output folder when it does not exist, instead of failing the run.
+- The SonarQube coverage XML (`sonarQube.XMLOutputPath`) no longer throws `Key [XMLChildren] can only be use with an Element node, but you have a [DOCUMENT] node here` on BoxLang. The generator added children to the `<coverage>` root before attaching it to the document, and BoxLang treats an unattached element as a document node. The root is now attached first.
+- Code coverage no longer reports 0% for a file that has no executable code, such as a template or class that holds nothing but comments. Coverage providers can now tell "this file has no executable lines" apart from "we have no coverage data for this file" through the new `hasExecutableCode()` hook in `CoverageGenerator`; the BoxLang provider answers it from the compiled blueprint's (empty) span list. Those files now report 100% instead of a bogus 0%.
+
 ## [7.2.2] - 2026-10-16
 
 ### Fixed

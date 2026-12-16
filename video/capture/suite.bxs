@@ -1,0 +1,38 @@
+/**
+ * Runs the real TestBox suite with coverage on and writes every report the trailer films into out/data/:
+ * results.html, browser/, cobertura.xml, lcov.info and sonar.xml.
+ *
+ * Needs BOXLANG_CODEPROFILERENABLED=true. Bundles that depend on the machine (network, engine setup) are left out so the
+ * run is green.
+ *
+ * Usage: BOXLANG_CODEPROFILERENABLED=true boxlang capture/suite.bxs
+ */
+here = getDirectoryFromPath( getCurrentTemplatePath() )
+root = here.reReplace( "video/capture/$", "" )
+out = here.reReplace( "capture/$", "" ) & "out/data/"
+directoryCreate( out, true, true )
+
+bx:application action="update" mappings={ "/testbox": root, "/tests": root & "tests", "/system": root & "system", "/cbproxies": root & "system/modules/cbproxies", "/cbstreams": root & "system/modules/cbstreams" };
+skip = "/(BDDTest|BoxLangTest|FailedTargetsTest|MockBoxTest|StreamingServiceTest)\.(cfc|bx)$"
+bundles = []
+for( f in directoryList( root & "tests/specs", true, "path", "*Test.cfc|*Spec.cfc|*Test.bx|*Spec.bx" ) ){
+	if( !f.findNoCase( "/specs/mixed" ) && !reFindNoCase( skip, f ) ){
+		bundles.append( f.replace( root, "" ).replace( "/", "." ).reReplace( "\.(cfc|bx)$", "" ) )
+	}
+}
+tb = new testbox.system.TestBox(
+	bundles = bundles,
+	options = {
+		coverage : {
+			enabled : true,
+			pathToCapture : root & "system/",
+			blacklist : "/stubs/**,/modules/**,/coverage/**,Application.cfc,Application.bx",
+			browser : { outputDir : out & "browser/" },
+			cobertura : { XMLOutputPath : out & "cobertura.xml" },
+			lcov : { outputPath : out & "lcov.info" },
+			sonarQube : { XMLOutputPath : out & "sonar.xml" }
+		}
+	}
+)
+fileWrite( out & "results.html", tb.run( reporter = "simple" ) )
+println( "wrote " & out )

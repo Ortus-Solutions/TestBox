@@ -61,6 +61,15 @@
  * 	It is also stored in `server.testbox.webServerURL`, which browser specs use as their default `baseURL`.
  * --web-server-timeout : How long to wait for the web server to answer, in seconds, defaults to `60`.
  * 	When it does not answer in time the runner stops the server, prints the reason and exits with code 1.
+ * --coverage : Enable code coverage, defaults to `false`. Requires the BoxLang code profiler: start the run with
+ * 	`BOXLANG_CODEPROFILERENABLED=true`. Without the profiler no coverage is captured and no coverage report is written.
+ * --coverage-path : The folder to capture coverage for, defaults to the project root.
+ * --coverage-whitelist : A list of globs, relative to the coverage path, to include in the coverage.
+ * --coverage-blacklist : A list of globs, relative to the coverage path, to exclude from the coverage.
+ * --coverage-browser-dir : A folder to write the HTML coverage browser to. It is wiped on every run.
+ * --coverage-sonarqube-path : A file to write the SonarQube generic coverage XML to.
+ * --coverage-cobertura-path : A file to write the Cobertura coverage XML to.
+ * --coverage-lcov-path : A file to write the LCOV coverage file to.
  *
  * Runner Options:
  * To create runner options just prefix it with the prefix `runner-{optionName}`
@@ -153,6 +162,12 @@ class{
 			excludes       : options[ "excludes" ] ?: "",
 			bundlesPattern : options[ "bundles-pattern" ] ?: ""
 		};
+
+		// Code coverage options from the --coverage flags
+		var coverage = buildCoverageOptions( options, rootPath )
+		if( coverage.count() ){
+			initArgs.options = { coverage : coverage }
+		}
 
 		if( shouldStream ){
 			// Console reporter writes directly to stdout, which conflicts with stream-only output.
@@ -346,6 +361,46 @@ class{
 	 *
 	 * @return The started testbox.system.util.WebServer, or null when no --web-server was given
 	 */
+	/**
+	 * Build the TestBox code coverage options from the --coverage flags.
+	 * Returns an empty struct when coverage was not asked for.
+	 *
+	 * @options  The parsed CLI options
+	 * @rootPath The project root, the default folder to capture
+	 */
+	private struct function buildCoverageOptions( required struct options, required string rootPath ){
+		var enabled = arguments.options[ "coverage" ] ?: false
+		if( !isBoolean( enabled ) || !enabled ){
+			return {}
+		}
+
+		var coverage = {
+			enabled       : true,
+			pathToCapture : arguments.options[ "coverage-path" ] ?: arguments.rootPath
+		}
+
+		if( len( arguments.options[ "coverage-whitelist" ] ?: "" ) ){
+			coverage.whitelist = arguments.options[ "coverage-whitelist" ]
+		}
+		if( len( arguments.options[ "coverage-blacklist" ] ?: "" ) ){
+			coverage.blacklist = arguments.options[ "coverage-blacklist" ]
+		}
+		if( len( arguments.options[ "coverage-browser-dir" ] ?: "" ) ){
+			coverage.browser = { outputDir : arguments.options[ "coverage-browser-dir" ] }
+		}
+		if( len( arguments.options[ "coverage-sonarqube-path" ] ?: "" ) ){
+			coverage.sonarQube = { XMLOutputPath : arguments.options[ "coverage-sonarqube-path" ] }
+		}
+		if( len( arguments.options[ "coverage-cobertura-path" ] ?: "" ) ){
+			coverage.cobertura = { XMLOutputPath : arguments.options[ "coverage-cobertura-path" ] }
+		}
+		if( len( arguments.options[ "coverage-lcov-path" ] ?: "" ) ){
+			coverage.lcov = { outputPath : arguments.options[ "coverage-lcov-path" ] }
+		}
+
+		return coverage
+	}
+
 	private function startWebServer( required struct options, required string rootPath ){
 		var command = arguments.options[ "web-server" ] ?: ""
 		if( !isSimpleValue( command ) || !len( trim( command ) ) || isBoolean( command ) ){

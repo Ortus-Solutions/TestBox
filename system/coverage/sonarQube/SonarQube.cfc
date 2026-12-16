@@ -31,8 +31,13 @@ component accessors=true {
 	 * @return generated XML string
 	 */
 	string function generateXML( required query qryCoverageData, string XMLOutputPath = "" ){
+		// Attach the root to the document BEFORE adding children. BoxLang reports an element as a
+		// DOCUMENT node until it is attached, so XMLChildren fails on it. Re-read the root from the
+		// document so we append to the attached node on every engine.
 		var coverageXML                     = xmlNew();
 		var rootNode                        = xmlElemNew( coverageXML, "coverage" );
+		coverageXML.xmlRoot                 = rootNode;
+		rootNode                            = coverageXML.xmlRoot;
 		rootNode.XMLAttributes[ "version" ] = 1;
 
 		// Loop over each file
@@ -50,9 +55,6 @@ component accessors=true {
 			rootNode.XMLChildren.append( fileNode );
 		}
 
-		coverageXML.xmlRoot = rootNode;
-		// coverageXML.XMLChildren.append( rootNode );
-
 		if ( getFormatXML() ) {
 			// Clean up formatting on XML doc and convert to string
 			coverageXML = xmlTransform( coverageXML, variables.xlt );
@@ -63,11 +65,23 @@ component accessors=true {
 
 		// If there is an output path, write it to a file
 		if ( len( XMLOutputPath ) ) {
+			makeFolder( arguments.XMLOutputPath );
 			fileWrite( arguments.XMLOutputPath, coverageXMLString );
 		}
 
 		// Return the XML string
 		return coverageXMLString;
+	}
+
+	/**
+	 * Create the folder of a file path, with its parents, when it does not exist yet
+	 */
+	private function makeFolder( required string filePath ){
+		directoryCreate(
+			getDirectoryFromPath( arguments.filePath ),
+			true,
+			true
+		);
 	}
 
 }

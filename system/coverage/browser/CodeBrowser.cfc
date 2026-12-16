@@ -19,6 +19,14 @@ component accessors=true {
 		variables.streamBuilder     = new testbox.system.modules.cbstreams.models.StreamBuilder();
 		variables.coverageTresholds = arguments.coverageTresholds;
 
+		// Fill in anything missing so the colors and chips always have a good and a bad mark
+		if ( !structKeyExists( variables.coverageTresholds, "good" ) ) {
+			variables.coverageTresholds.good = 85;
+		}
+		if ( !structKeyExists( variables.coverageTresholds, "bad" ) ) {
+			variables.coverageTresholds.bad = 50;
+		}
+
 		return this;
 	}
 
@@ -45,14 +53,9 @@ component accessors=true {
 		// Create it fresh
 		if ( !directoryExists( browserOutputDir ) ) {
 			directoryCreate( browserOutputDir );
-			directoryCopy(
-				"#variables.ASSETS_DIR#",
-				"#browserOutputDir#/assets",
-				true
-			);
 		}
 
-		// Create index
+		// Create index. Every page is self contained, assets are inlined so the browser works offline
 		savecontent variable="local.index" {
 			include "templates/index.cfm";
 		}
@@ -86,23 +89,12 @@ component accessors=true {
 			// Coverage files are named after "real" files
 			var theFile = "#browserOutputDir & fileData.relativeFilePath#.html";
 
-			var lineNumbersBGColors = fileData.lineData.map( function( key, value ){
-				return ( value > 0 ) ? "success" : "danger";
-			} );
-			var percentage              = numberFormat( fileData.percCoverage * 100, "9.9" );
-			var lineNumbersBGColorsJSON = serializeJSON( lineNumbersBGColors, false, false );
-			var fileContents            = fileRead( fileData.filePath );
-			var levelsFromRoot          = fileData.relativeFilePath.listLen( "/" );
-			var relPathToRoot           = repeatString( "../", levelsFromRoot - 1 );
-			var brush                   = right( fileData.relativeFilePath, 4 ) == ".cfm" ? "coldfusion" : "javascript";
-
-			// Escape closing script tags to avoid breaking out of code display early
-			fileContents = reReplace(
-				fileContents,
-				"</script>",
-				"&lt;/script>",
-				"all"
-			);
+			var percentage     = numberFormat( fileData.percCoverage * 100, "9.9" );
+			var fileContents   = fileRead( fileData.filePath );
+			var levelsFromRoot = fileData.relativeFilePath.listLen( "/" );
+			var relPathToRoot  = repeatString( "../", levelsFromRoot - 1 );
+			var language       = languageFor( fileData.relativeFilePath );
+			var lineHits       = lineHitsFor( fileData.lineData );
 
 			savecontent variable="local.fileTemplate" {
 				include "templates/file.cfm";
@@ -127,6 +119,170 @@ component accessors=true {
 		} else if ( percentage <= variables.coverageTresholds.bad ) {
 			return "danger";
 		}
+	}
+
+	/**
+	 * Tone for a percentage: good, mid or bad. Drives the ring, bars, chips and filters.
+	 *
+	 * @percentage The percentage to get a tone on
+	 */
+	function percentToTone( required numeric percentage ){
+		if ( arguments.percentage >= variables.coverageTresholds.good ) {
+			return "good";
+		}
+		if ( arguments.percentage > variables.coverageTresholds.bad ) {
+			return "mid";
+		}
+		return "bad";
+	}
+
+	/**
+	 * Group coverage rows by folder, with a covered and valid roll up for each folder.
+	 * Folders sort by name, the root folder first, and files sort by lowest coverage first.
+	 *
+	 * Each group is a struct of folder, files, covered, valid, percent and tone.
+	 *
+	 * @qryCoverageData The coverage query
+	 */
+	array function groupByFolder( required query qryCoverageData ){
+		var byFolder = {};
+
+		for ( var row in arguments.qryCoverageData ) {
+			var folder = getDirectoryFromPath( row.relativeFilePath );
+			folder     = reReplace( folder, "/+$", "" );
+			if ( !len( folder ) ) {
+				folder = ".";
+			}
+			if ( !structKeyExists( byFolder, folder ) ) {
+				byFolder[ folder ] = {
+					"folder"  : folder,
+					"files"   : [],
+					"covered" : 0,
+					"valid"   : 0
+				};
+			}
+			var group = byFolder[ folder ];
+			arrayAppend(
+				group.files,
+				{
+					"path"         : row.relativeFilePath,
+					"name"         : listLast( row.relativeFilePath, "/" ),
+					"covered"      : row.numCoveredLines,
+					"valid"        : row.numExecutableLines,
+					"percent"      : row.percCoverage * 100,
+					"compileError" : ( isNull( row.compileError ) ? "" : row.compileError )
+				}
+			);
+			group.covered += row.numCoveredLines;
+			group.valid += row.numExecutableLines;
+		}
+
+		var folders = byFolder.keyArray();
+		arraySort( folders, function( a, b ){
+			if ( a == "." ) {
+				return -1;
+			}
+			if ( b == "." ) {
+				return 1;
+			}
+			return compareNoCase( a, b );
+		} );
+
+		var groups = [];
+		for ( var folderName in folders ) {
+			var thisGroup = byFolder[ folderName ];
+			arraySort( thisGroup.files, function( a, b ){
+				if ( a.percent == b.percent ) {
+					return compareNoCase( a.name, b.name );
+				}
+				return a.percent < b.percent ? -1 : 1;
+			} );
+			thisGroup.percent = thisGroup.valid ? ( thisGroup.covered / thisGroup.valid ) * 100 : 0;
+			thisGroup.tone    = percentToTone( thisGroup.percent );
+			arrayAppend( groups, thisGroup );
+		}
+
+		return groups;
+	}
+
+	/**
+	 * Count files by tone, for the summary chips
+	 *
+	 * @qryCoverageData The coverage query
+	 */
+	struct function toneCounts( required query qryCoverageData ){
+		var counts = { "good" : 0, "mid" : 0, "bad" : 0 };
+		for ( var row in arguments.qryCoverageData ) {
+			counts[ percentToTone( row.percCoverage * 100 ) ]++;
+		}
+		return counts;
+	}
+
+	/**
+	 * The Prism language to highlight a file with, by extension
+	 *
+	 * @relativeFilePath The file path
+	 */
+	string function languageFor( required string relativeFilePath ){
+		var extension = listLast( arguments.relativeFilePath, "." );
+		if ( listFindNoCase( "bx,bxs,bxm", extension ) ) {
+			return "boxlang";
+		}
+		return "cfscript";
+	}
+
+	/**
+	 * Line hits as a JSON array of [ line, hits ] pairs. Only executable lines are present.
+	 *
+	 * @lineData A struct of line number to hit count
+	 */
+	string function lineHitsFor( required struct lineData ){
+		var pairs = [];
+		// Iterate with key and value together, the profiler's line data is a Java map that cannot always be read by key
+		arguments.lineData.each( function( line, hits ){
+			arrayAppend( pairs, [ val( line ), val( hits ) ] );
+		} );
+		return serializeJSON( pairs );
+	}
+
+	/**
+	 * The TestBox version, read from box.json so the browser does not load the whole framework
+	 */
+	string function getVersion(){
+		try {
+			return deserializeJSON( fileRead( expandPath( "/testbox/box.json" ), "utf-8" ) ).version;
+		} catch ( any e ) {
+			return "";
+		}
+	}
+
+	/**
+	 * A report asset as text, so every browser page stays one self-contained file
+	 *
+	 * @path The path relative to the reporter assets folder
+	 */
+	string function asset( required string path ){
+		return fileRead( variables.ASSETS_DIR & "/" & arguments.path, "utf-8" );
+	}
+
+	/**
+	 * An asset as a data URI, for images inside the self contained pages
+	 *
+	 * @path The path relative to the reporter assets folder
+	 * @mime The mime type
+	 */
+	string function dataURI( required string path, string mime = "image/svg+xml" ){
+		var bytes = fileReadBinary( variables.ASSETS_DIR & "/" & arguments.path );
+		return "data:#arguments.mime#;base64,#toBase64( bytes )#";
+	}
+
+	/**
+	 * Escape a string so it can sit inside a script tag as JSON
+	 *
+	 * @json The JSON string
+	 */
+	string function scriptSafe( required string json ){
+		return json.replace( "</", "<\/", "all" );
 	}
 
 }

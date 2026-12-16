@@ -1,150 +1,99 @@
+<cfscript>
+	groups = groupByFolder( qryCoverageData )
+	counts = toneCounts( qryCoverageData )
+	total  = numberFormat( stats.percTotalCoverage * 100, "9.9" )
+	tone   = percentToTone( total )
+	good   = variables.coverageTresholds.good
+	bad    = variables.coverageTresholds.bad
+</cfscript>
 <cfoutput>
 <!DOCTYPE html>
-<html>
-	<head>
-		<meta charset="utf-8">
-		<title>Code Coverage Browser</title>
+<html lang="en" data-bs-theme="light">
+<head>
+	<cfinclude template="head.cfm">
+	<title>Code Coverage | TestBox</title>
+</head>
+<body>
+	#asset( "vendor/icons.svg" )#
+	<main class="container-xl tb-report">
+		<cfset headerBack = "">
+		<cfinclude template="header.cfm">
 
-		<link rel="stylesheet" href="assets/css/main.css">
-		<script	src="assets/js/jquery-3.3.1.min.js"></script>
-		<script src="assets/js/popper.min.js"></script>
-		<script src="assets/js/bootstrap.min.js"></script>
-		<script src="assets/js/stupidtable.min.js"></script>
-		<script src="assets/js/fontawesome.js"></script>
-	</head>
-	<body>
-		<div class="container-fluid my-3">
-			<h2 class="text-center">Code Coverage Browser</h2>
+		<section class="cv-hero cv-#tone#">
+			<div class="cv-ring" style="--p:#total#">
+				<div><span><b>#total#%</b><br><small>covered</small></span></div>
+			</div>
+			<div class="min-w-0">
+				<div class="d-flex flex-wrap align-items-baseline gap-2 mb-2">
+					<h1 class="h4 mb-0 text-body">Project coverage</h1>
+					<span class="text-body-secondary small tb-num">
+						#numberFormat( stats.totalCoveredLines )# of #numberFormat( stats.totalExecutableLines )# executable lines across #stats.numFiles# files
+					</span>
+				</div>
+				<div class="progress-stacked cv-stack mb-3">
+					<div class="progress" style="width:#total#%"><div class="progress-bar cv-fill-#tone#"></div></div>
+					<div class="progress" style="width:#100 - total#%"><div class="progress-bar cv-rest"></div></div>
+				</div>
+				<div class="d-flex flex-wrap gap-2">
+					<span class="tb-chip tb-chip--plain"><span class="cv-dot cv-fill-good"></span> #counts.good# files at #good#%+</span>
+					<span class="tb-chip tb-chip--plain"><span class="cv-dot cv-fill-mid"></span> #counts.mid# files #bad# to #good#%</span>
+					<span class="tb-chip tb-chip--plain"><span class="cv-dot cv-fill-bad"></span> #counts.bad# files at #bad#% or below</span>
+				</div>
+			</div>
+		</section>
 
-			<table class="table-borderless">
-				<tbody>
-					<tr class="h4 pr-3">
-						<td class="text-right pr-3">
-							Total Files Processed:
-						</td>
-						<td style="width: 30%">
-							#stats.numFiles#
-						</td>
-					</tr>
-					<cfset percTotalCoverage = numberFormat( stats.percTotalCoverage * 100, '9.9' )>
-					<tr class="h4 pr-3">
-						<td class="text-right pr-3">
-							Total project coverage:
-						</td>
-						<td style="width: 300px">
-							<div class="progress position-relative" style="line-height: 2.5rem;font-size: 1.5rem; height:40px;">
-								<div class="progress-bar bg-#percentToContextualClass( percTotalCoverage )#" role="progressbar" style="width: #percTotalCoverage#%" aria-valuenow="#percTotalCoverage#" aria-valuemin="0" aria-valuemax="100"></div>
-								<div class="progress-bar bg-secondary" role="progressbar" style="width: #100-percTotalCoverage#%" aria-valuenow="#100-percTotalCoverage#" aria-valuemin="0" aria-valuemax="100"></div>
-								<span class="justify-content-center text-light d-flex position-absolute w-100">#percTotalCoverage#% coverage</span>
-							</div>
-						</td>
-					</tr>
-					<tr class="h4 pr-3">
-						<td class="text-right pr-3">
-							File Filter:
-						</td>
-						<td style="width: 300px">
-							<input class="form-control" type="text" name="fileFilter" id="fileFilter" placeholder="Filter Files..." size="35">
-						</td>
-					</tr>
-				</tbody>
-			</table>
+		<div class="tb-toolbar d-flex flex-wrap align-items-center gap-2 mb-3">
+			<div class="tb-search">
+				<svg class="tb-icon" aria-hidden="true"><use href="##i-search"/></svg>
+				<input id="cv-q" type="search" class="form-control form-control-sm" placeholder="Filter files..." aria-label="Filter files">
+			</div>
+			<div class="btn-group btn-group-sm" id="cv-levels" role="group" aria-label="Filter by coverage level">
+				<button type="button" class="btn btn-outline-secondary active" data-f="all">All</button>
+				<button type="button" class="btn btn-outline-secondary" data-f="bad">#bad#% or below</button>
+				<button type="button" class="btn btn-outline-secondary" data-f="mid">#bad# to #good#%</button>
+				<button type="button" class="btn btn-outline-secondary" data-f="good">#good#%+</button>
+			</div>
+			<button type="button" class="btn btn-sm btn-outline-secondary" id="cv-expand"><svg class="tb-icon" aria-hidden="true"><use href="##i-arrows-expand"/></svg> Expand all</button>
+			<button type="button" class="btn btn-sm btn-outline-secondary" id="cv-collapse"><svg class="tb-icon" aria-hidden="true"><use href="##i-arrows-collapse"/></svg> Collapse all</button>
+			<span class="small text-body-secondary d-none d-md-inline"><span class="tb-kbd">/</span> filter</span>
+		</div>
 
-			<cfquery name="qryCoverageDataSorted" dbtype="query">
-				SELECT filePath, relativeFilePath, numLines, numCoveredLines, numExecutableLines, percCoverage
-				from qryCoverageData
-				order by percCoverage
-			</cfquery>
-
-			<table class="table my-3">
-				<thead>
-					<tr>
-						<th data-sort="string"><span class="btn btn-link">Path</span></th>
-						<th data-sort="int" data-sort-onload=yes data-sort-default="asc"><span class="btn btn-link">Coverage <i class="arrow fas fa-arrow-down"></i></span></th>
-					</tr>
-				<thead>
-				<tbody>
-					<cfloop query="qryCoverageDataSorted">
-					<cfset percentage = numberFormat( percCoverage * 100, '9.9' )>
-					<tr class="file">
-						<td class="file-name" data-sort-value="#relativeFilePath#"><a href="#relativeFilePath#.html">#relativeFilePath#</a></td>
-						<td class="file-coverage" data-sort-value="#percentage#">
-							<div class="progress position-relative" style="height: 1.4rem;">
-								<div
-									class="progress-bar bg-#percentToContextualClass( percentage )#"
-									role="progressbar"
-									style="width: #percentage#%"
-									aria-valuenow="#percentage#"
-									aria-valuemin="0"
-									aria-valuemax="100">
-								</div>
-								<div
-									class="progress-bar bg-secondary"
-									role="progressbar"
-									style="width: #100 - percentage#%"
-									aria-valuenow="#100 - percentage#"
-									aria-valuemin="0"
-									aria-valuemax="100">
-								</div>
-								<span
-									class="justify-content-center text-light d-flex position-absolute w-100"
-									style="line-height: 1.25rem; font-size: 1.2rem;"
-								>
-									#percentage#% coverage
-								</span>
-							</div>
-						</td>
-					</tr>
-					</cfloop>
-				</tbody>
+		<div class="cv-card">
+			<table class="cv-table">
+				<cfloop array="#groups#" item="group">
+					<tbody class="cv-group" data-open="1">
+						<tr class="cv-folder">
+							<td colspan="2">
+								<svg class="tb-icon cv-chev" aria-hidden="true"><use href="##i-chevron-down"/></svg>
+								<svg class="tb-icon text-body-secondary" aria-hidden="true"><use href="##i-layers"/></svg>
+								<strong>#encodeForHtml( group.folder == "." ? "(root)" : group.folder )#</strong>
+								<span class="text-body-secondary small ms-1">#arrayLen( group.files )# #arrayLen( group.files ) == 1 ? "file" : "files"#</span>
+							</td>
+							<td class="text-end cv-num">#numberFormat( group.covered )# / #numberFormat( group.valid )#</td>
+							<td class="cv-pct cv-#group.tone#">#numberFormat( group.percent, "9.9" )#%</td>
+						</tr>
+						<cfloop array="#group.files#" item="file">
+							<cfset fileTone = percentToTone( file.percent )>
+							<tr class="cv-file" data-name="#encodeForHtml( lCase( file.path ) )#" data-tone="#fileTone#">
+								<td class="cv-name">
+									<a href="#encodeForHtml( file.path )#.html">#encodeForHtml( file.name )#</a>
+									<cfif len( file.compileError )>
+										<span class="badge text-bg-danger ms-1" title="#encodeForHtml( file.compileError )#">Failed to compile</span>
+									</cfif>
+								</td>
+								<td class="cv-barcell">
+									<div class="progress cv-bar"><div class="progress-bar cv-fill-#fileTone#" style="width:#numberFormat( file.percent, "9.9" )#%"></div></div>
+								</td>
+								<td class="text-end cv-num">#numberFormat( file.covered )# / #numberFormat( file.valid )#</td>
+								<td class="cv-pct cv-#fileTone#">#numberFormat( file.percent, "9.9" )#%</td>
+							</tr>
+						</cfloop>
+					</tbody>
+				</cfloop>
 			</table>
 		</div>
-</cfoutput>
-		<script>
-			$(document).ready(function() {
-
-				var table = $("table").stupidtable();
-				table.bind('aftertablesort', function (event, data) {
-					console.log(data.direction);
-					if ( data.direction === "asc") {
-						$(".arrow").removeClass( "fa-arrow-up" );
-						$(".arrow").addClass( "fa-arrow-down" );
-					}
-					else {
-						$(".arrow").removeClass( "fa-arrow-down" );
-						$(".arrow").addClass( "fa-arrow-up" );
-					}
-				});
-				
-				// Filter Bundles
-				$("#fileFilter").keyup(debounce(function() {
-					var targetText = $(this).val().toLowerCase();
-					$(".file").each(function(index) {
-						var file = $(this).find(".file-name a").text().toLowerCase();
-						if (file.search(targetText) < 0) {
-							// hide it
-							$(this).hide();
-						} else {
-							$(this).show();
-						}
-					});
-				}, 100));
-			});
-			function debounce(func, wait, immediate) {
-				var timeout;
-				return function() {
-					var context = this,
-						args = arguments;
-					var later = function() {
-						timeout = null;
-						if (!immediate) func.apply(context, args);
-					};
-					var callNow = immediate && !timeout;
-					clearTimeout(timeout);
-					timeout = setTimeout(later, wait);
-					if (callNow) func.apply(context, args);
-				};
-			};
-		</script>
-	</body>
+	</main>
+	<cfinclude template="browser.js.cfm">
+</body>
 </html>
+</cfoutput>

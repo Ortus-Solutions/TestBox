@@ -929,10 +929,83 @@ body {
 	font-weight: 650;
 }
 
+/* The coverage browser pages use the TestBox brand tones (see css/main.css). Keep the
+   coverage bars the same colors in both reports. */
+.tb-coverage__bar .bg-success {
+	background-color: #75cc39 !important;
+}
+
+.tb-coverage__bar .bg-warning {
+	background-color: #fdc02e !important;
+}
+
+.tb-coverage__bar .bg-danger {
+	background-color: #d93749 !important;
+}
+
 .tb-debug > summary,
 .tb-debug-toggle {
 	cursor: pointer;
 }
+
+/* ------------------------------------------------------------------ code coverage browser and card */
+
+.cv-hero{display:grid;grid-template-columns:auto 1fr;gap:1.1rem 1.6rem;align-items:center;padding:1.2rem 1.4rem;border-radius:.9rem;background:var(--tb-card-bg);border:1px solid var(--bs-border-color);box-shadow:var(--tb-shadow);margin-bottom:1rem}
+.cv-ring{--p:0;width:118px;height:118px;border-radius:50%;display:grid;place-items:center;background:conic-gradient(var(--cv-c) calc(var(--p)*1%),var(--bs-secondary-bg) 0)}
+.cv-ring>div{width:92px;height:92px;border-radius:50%;background:var(--tb-card-bg);display:grid;place-items:center;text-align:center;line-height:1.05}
+.cv-ring b{font-size:1.65rem;font-variant-numeric:tabular-nums}
+.cv-ring small{font-size:.68rem;color:var(--bs-secondary-color);text-transform:uppercase;letter-spacing:.06em}
+.cv-good{--cv-c:var(--bs-success);color:var(--bs-success)}
+.cv-mid{--cv-c:#d98a00;color:#b36f00}
+.cv-bad{--cv-c:var(--bs-danger);color:var(--bs-danger)}
+[data-bs-theme=dark] .cv-mid{color:#f2b035}
+.cv-fill-good{background:var(--bs-success)}
+.cv-fill-mid{background:#e5a00d}
+.cv-fill-bad{background:var(--bs-danger)}
+.cv-bar{--bs-progress-height:.55rem;--bs-progress-bg:var(--bs-secondary-bg);min-width:120px}
+.cv-stack{--bs-progress-height:.7rem;--bs-progress-bg:var(--bs-secondary-bg);gap:2px}
+.cv-table{width:100%;border-collapse:separate;border-spacing:0}
+.cv-table td{padding:.45rem .8rem;border-top:1px solid var(--bs-border-color);vertical-align:middle}
+.cv-card{background:var(--tb-card-bg);border:1px solid var(--bs-border-color);border-radius:.8rem;overflow:hidden;box-shadow:var(--tb-shadow)}
+.cv-folder td{background:var(--bs-tertiary-bg);cursor:pointer;user-select:none}
+.cv-folder:hover td{background:var(--bs-secondary-bg)}
+.cv-chev{transition:transform .15s}
+.cv-group[data-open="0"] .cv-chev{transform:rotate(-90deg)}
+.cv-group[data-open="0"] .cv-file{display:none}
+.cv-num{font-variant-numeric:tabular-nums;color:var(--bs-secondary-color);font-size:.85rem;white-space:nowrap}
+.cv-pct{width:76px;text-align:right;font-weight:700;font-variant-numeric:tabular-nums}
+.cv-name a{font-family:var(--bs-font-monospace);font-size:.86rem;font-weight:600;text-decoration:none}
+.cv-name a:hover{text-decoration:underline}
+.cv-legend{display:flex;flex-wrap:wrap;gap:.9rem;font-size:.8rem;color:var(--bs-secondary-color)}
+.cv-sw{display:inline-block;width:.85rem;height:.85rem;border-radius:.25rem;margin-right:.35rem;vertical-align:-2px}
+.cv-code{margin:0;padding:.4rem 0;overflow-x:auto;font:.8rem/1.6 var(--bs-font-monospace);background:var(--tb-code-bg);color:var(--tb-code-fg);white-space:normal}
+.cv-l{display:flex;min-width:max-content;border-left:3px solid transparent}
+.cv-l>i{font-style:normal;width:3.4em;text-align:right;padding-right:.9em;color:var(--tb-code-num);user-select:none}
+.cv-l>u{text-decoration:none;width:3.2em;text-align:right;padding-right:.8em;font-size:.72rem;color:var(--bs-secondary-color);user-select:none;align-self:center}
+.cv-l>code{white-space:pre;padding-right:1rem;font:inherit;background:none;color:inherit}
+.cv-l.hit{border-left-color:var(--bs-success);background:rgba(var(--bs-success-rgb),.10)}
+.cv-l.miss{border-left-color:var(--bs-danger);background:rgba(var(--bs-danger-rgb),.14)}
+.cv-l.miss>i{color:var(--bs-danger);font-weight:700}
+.cv-l.n>code{opacity:.92}
+.cv-l.focus{outline:2px solid var(--bs-primary);outline-offset:-2px}
+.cv-crumb{font-family:var(--bs-font-monospace);font-size:.85rem}
+.cvc{display:grid;grid-template-columns:auto 1fr auto;gap:1rem 1.5rem;align-items:center;padding:1rem 1.25rem}
+.cvc .cv-ring{width:92px;height:92px}
+.cvc .cv-ring>div{width:70px;height:70px}
+.cvc .cv-ring b{font-size:1.3rem}
+.cv-rep{display:inline-flex;align-items:center;gap:.4rem;padding:.2rem .65rem;border-radius:.5rem;background:var(--bs-tertiary-bg);border:1px solid var(--bs-border-color);font:.76rem var(--bs-font-monospace);color:var(--bs-body-color)}
+.cv-two{display:grid;grid-template-columns:1fr 1fr;gap:1.5rem}
+@media(max-width:800px){.cv-two,.cvc{grid-template-columns:1fr}}
+.cv-li{display:flex;align-items:center;gap:.6rem;padding:.35rem 0;border-top:1px solid var(--bs-border-color);font-size:.84rem}
+.cv-li:first-child{border-top:0}
+.cv-li .cv-bar{width:90px;flex:none}
+.cv-li .tb-mono{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.cv-details{border-top:1px solid var(--bs-border-color);padding:1rem 1.25rem}
+.cv-b{margin-bottom:.6rem}
+.cv-card.cv-mid .cv-details,.cv-card.cv-mid .cvc h2,.cv-card.cv-mid .cvc .small{color:var(--bs-body-color)}
+.cv-card.cv-mid .cvc .small{color:var(--bs-secondary-color)}
+.cv-card.cv-mid .cv-details .small{color:var(--bs-secondary-color)}
+.cv-card.cv-mid .cv-details code{color:var(--bs-emphasis-color)}
 
 /* ------------------------------------------------------------------ toast */
 
@@ -1140,3 +1213,18 @@ body {
 	max-height: 6rem;
 	overflow: auto;
 }
+
+/* coverage helpers added with the redesign */
+.cv-rest{background:var(--bs-secondary-border-subtle)}
+.cv-dot{display:inline-block;width:.7rem;height:.7rem;border-radius:50%}
+.cv-ring--sm{width:96px;height:96px}
+.cv-ring--sm>div{width:74px;height:74px}
+.cv-ring--sm b{font-size:1.3rem}
+.cv-bar--wide{max-width:420px}
+.cv-barcell{width:210px}
+.cv-sw--plain{background:var(--bs-secondary-bg);border:1px solid var(--bs-border-color)}
+.cv-li__pct{width:4.4em;text-align:right}
+.cv-error{white-space:pre-wrap}
+.cv-card .cvc h2,.cv-card .cv-details{color:var(--bs-body-color)}
+.cv-card .cvc .small,.cv-card .cv-details .small{color:var(--bs-secondary-color)}
+.cv-card .cv-details code{color:var(--bs-emphasis-color)}

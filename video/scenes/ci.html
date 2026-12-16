@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Coverage in CI</title>
+<style>
+html,body{margin:0;height:100%;background:#0b1220;color:#e8eefc;font-family:system-ui,sans-serif;overflow:hidden}
+.stage{position:relative;height:100%;background:radial-gradient(900px 500px at 50% 0,#16304f 0,#0b1220 70%)}
+.cap{position:absolute;left:0;right:0;top:30px;text-align:center;font-size:34px;font-weight:800;letter-spacing:-.01em}
+.cap b{color:#33cfff}
+.cap small{display:block;margin-top:6px;font-size:17px;font-weight:500;color:#8aa0bf;letter-spacing:0}
+.shot{position:absolute;border-radius:12px;overflow:hidden;border:1px solid #2a4468;box-shadow:0 18px 60px #000a;background:#fff;opacity:0;transform:translateY(24px) scale(.98);transition:all .8s cubic-bezier(.2,.7,.2,1)}
+.shot.on{opacity:1;transform:none}
+#c1{left:240px;top:128px;width:800px;height:540px}
+#c1 img{display:block;width:800px}
+#win{left:90px;top:128px;width:1100px;height:540px}
+#win img{position:absolute;left:0;top:0;width:1500px;transform:translate(-398px,-330px);transition:transform 1.8s cubic-bezier(.4,0,.2,1)}
+.tag{position:absolute;bottom:22px;left:50%;transform:translateX(-50%) translateY(10px);padding:9px 18px;border-radius:999px;background:#10203a;border:1px solid #33cfff;color:#e8eefc;font-weight:700;font-size:19px;opacity:0;transition:all .6s;white-space:nowrap}
+.tag.on{opacity:1;transform:translateX(-50%)}
+#t2{border-color:#75cc39}
+.hl{position:absolute;border:3px solid #fdc02e;border-radius:8px;box-shadow:0 0 0 6px #fdc02e33;opacity:0;transition:opacity .5s}
+.hl.on{opacity:1}
+</style></head><body><div class="stage">
+<div class="cap">Straight into your <b>pull requests</b><small>Real captures from the TestBox repository</small></div>
+<div class="shot" id="c1"><img src="../out/gh/comment.png" alt=""><div class="hl" id="h1" style="left:2px;top:56px;width:128px;height:24px"></div><div class="hl" id="h1b" style="left:2px;top:470px;width:416px;height:34px"></div></div>
+<div class="shot" id="win"><img id="run" src="../out/gh/run-full.png" alt=""><div class="hl" id="h2" style="left:6px;top:0;width:1086px;height:0"></div></div>
+<div class="tag" id="t1">A coverage comment on every pull request</div>
+<div class="tag" id="t2">The full report kept as a build artifact</div>
+</div>
+<script>
+const $=id=>document.getElementById(id), sleep=ms=>new Promise(r=>setTimeout(r,ms))
+const S=1500/1280, X=-398
+async function run(){
+ await sleep(300); $('c1').classList.add('on'); await sleep(900); $('h1').classList.add('on'); $('t1').classList.add('on')
+ await sleep(1500); $('h1b').classList.add('on')
+ await sleep(2500); $('c1').classList.remove('on'); $('t1').classList.remove('on')
+ await sleep(500); $('win').classList.add('on')
+ await sleep(1500)
+ // glide from the run summary down to the coverage artifacts
+ $('run').style.transform='translate('+X+'px,-'+(1640*S-40)+'px)'
+ await sleep(1800)
+ const h=$('h2'); h.style.left='24px'; h.style.width='1040px'; h.style.top=(1782*S-(1640*S-40))+'px'; h.style.height=(142*S)+'px'; h.classList.add('on'); $('t2').classList.add('on')
+ window.done=true
+}
+run()
+</script></body></html>

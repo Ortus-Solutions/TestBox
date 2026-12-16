@@ -16,13 +16,15 @@
 <bx:param name="url.streaming"						default="false" type="boolean">
 <bx:param name="url.dryRun"							default="false" type="boolean">
 
-<!--- Code Coverage requires FusionReactor --->
+<!--- Code Coverage requires BoxLang with the code profiler enabled (BOXLANG_CODEPROFILERENABLED=true) --->
 <bx:param name="url.coverageEnabled"				default="false" type="boolean">
 <bx:param name="url.coveragePathToCapture"			default="#expandPath( '/root' )#">
 <bx:param name="url.coverageWhitelist"				default="">
 <bx:param name="url.coverageBlacklist"				default="/testbox,/coldbox,/tests,/modules,Application.cfc,/index.cfm,Application.bx,/index.bxm">
 <!---<bx:param name="url.coverageBrowserOutputDir"		default="#expandPath( '/tests/results/coverageReport' )#">--->
 <!---<bx:param name="url.coverageSonarQubeXMLOutputPath"	default="#expandPath( '/tests/results/SonarQubeCoverage.xml' )#">--->
+<!---<bx:param name="url.coverageCoberturaXMLOutputPath"	default="#expandPath( '/tests/results/coverage/cobertura.xml' )#">--->
+<!---<bx:param name="url.coverageLcovOutputPath"			default="#expandPath( '/tests/results/coverage/lcov.info' )#">--->
 <!--- Enable batched code coverage reporter, useful for large test bundles which require spreading over multiple testbox run commands. --->
 <!--- <bx:param name="url.isBatched"						default="false"> --->
 

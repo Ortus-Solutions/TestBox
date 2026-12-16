@@ -16,13 +16,15 @@
 <cfparam name="url.streaming"						default="false" type="boolean">
 <cfparam name="url.dryRun"							default="false" type="boolean">
 
-<!--- Code Coverage requires FusionReactor --->
+<!--- Code Coverage uses an auto-detected provider (BoxLang or FusionReactor) --->
 <cfparam name="url.coverageEnabled"					default="false">
 <cfparam name="url.coveragePathToCapture"			default="#expandPath( '/root' )#">
 <cfparam name="url.coverageWhitelist"				default="">
 <cfparam name="url.coverageBlacklist"				default="/testbox,/coldbox,/tests,/modules,Application.cfc,/index.cfm,Application.bx,/index.bxm">
 <!---<cfparam name="url.coverageBrowserOutputDir"		default="#expandPath( '/tests/results/coverageReport' )#">--->
 <!---<cfparam name="url.coverageSonarQubeXMLOutputPath"	default="#expandPath( '/tests/results/SonarQubeCoverage.xml' )#">--->
+<!---<cfparam name="url.coverageCoberturaXMLOutputPath"	default="#expandPath( '/tests/results/coverage/cobertura.xml' )#">--->
+<!---<cfparam name="url.coverageLcovOutputPath"			default="#expandPath( '/tests/results/coverage/lcov.info' )#">--->
 <!--- Enable batched code coverage reporter, useful for large test bundles which require spreading over multiple testbox run commands. --->
 <!--- <cfparam name="url.isBatched"						default="false"> --->
 

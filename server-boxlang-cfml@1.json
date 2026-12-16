@@ -20,7 +20,9 @@
         "file":".cfconfig.json"
     },
     "env":{
-        "BOXLANG_DEBUG":true
+        "BOXLANG_DEBUG":true,
+        "BOXLANG_CODEPROFILERENABLED":true,
+        "TESTBOX_COVERAGE":true
     },
     "scripts":{
         "onServerInitialInstall":"install bx-compat-cfml,bx-playwright --nosave"
