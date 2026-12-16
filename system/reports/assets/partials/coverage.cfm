@@ -1,78 +1,86 @@
-<!--- Code coverage summary card. Shown when coverage was collected. --->
-<cfset local.data    = variables.results.getCoverageData()>
-<cfset local.stats   = local.data.stats>
-<cfset local.percent = numberFormat( local.stats.percTotalCoverage * 100, "9.9" )>
-<cfset local.tone    = variables.helper.coverageTone( local.percent, variables.testbox )>
+<!--- Code coverage summary card. Shown when coverage was collected. The coverage browser has the full detail. --->
+<cfset local.data     = variables.results.getCoverageData()>
+<cfset local.stats    = local.data.stats>
+<cfset local.options  = variables.testbox.getCoverageService().getCoverageOptions()>
+<cfset local.browser  = new testbox.system.coverage.browser.CodeBrowser( local.options.coverageTresholds )>
+<cfset local.percent  = numberFormat( local.stats.percTotalCoverage * 100, "9.9" )>
+<cfset local.tone     = local.browser.percentToTone( local.percent )>
+<cfset local.counts   = local.browser.toneCounts( local.data.qryData )>
+<cfset local.good     = local.options.coverageTresholds.good>
+<cfset local.bad      = local.options.coverageTresholds.bad>
+<cfset local.browserURL = "">
+<cfif len( local.data.browserResults )>
+	<cfset local.browserURL = "file://" & ( left( local.data.browserResults, 1 ) == "/" ? "" : "/" ) & local.data.browserResults & "index.html">
+</cfif>
+<cfset local.reports = []>
+<cfif len( local.data.coberturaResults )><cfset arrayAppend( local.reports, { icon : "braces", label : "Cobertura", path : local.data.coberturaResults } )></cfif>
+<cfif len( local.data.lcovResults )><cfset arrayAppend( local.reports, { icon : "braces", label : "LCOV", path : local.data.lcovResults } )></cfif>
+<cfif len( local.data.sonarQubeResults )><cfset arrayAppend( local.reports, { icon : "braces", label : "SonarQube", path : local.data.sonarQubeResults } )></cfif>
+<cfif len( local.data.browserResults )><cfset arrayAppend( local.reports, { icon : "eye", label : "Browser", path : local.data.browserResults } )></cfif>
 <cfoutput>
-<section class="card tb-coverage mb-3" aria-labelledby="tb-coverage-title" x-data="{ coverageOpen: false }">
-	<header class="card-header d-flex flex-wrap align-items-center gap-3">
-		<h2 id="tb-coverage-title" class="h6 m-0 d-flex align-items-center gap-2">
-			<svg class="tb-icon" aria-hidden="true"><use href="##i-graph-up-arrow"/></svg> Code coverage
-		</h2>
-		<div
-			class="progress tb-coverage__bar position-relative"
-			role="progressbar"
-			aria-label="Total coverage"
-			aria-valuenow="#local.percent#"
-			aria-valuemin="0"
-			aria-valuemax="100"
-		>
-			<div class="progress-bar bg-#encodeForHtml( local.tone )#" style="width: #local.percent#%"></div>
-			<div class="progress-bar bg-secondary" style="width: #100 - local.percent#%"></div>
-			<span class="position-absolute top-0 start-0 w-100 h-100 d-flex align-items-center justify-content-center text-light tb-num">#local.percent#%</span>
+<section class="cv-card cv-#local.tone# tb-coverage mb-3" aria-labelledby="tb-coverage-title" x-data="{ coverageOpen: false }">
+	<div class="cvc">
+		<div class="cv-ring" style="--p:#local.percent#" role="img" aria-label="#local.percent# percent covered">
+			<div><span><b>#local.percent#%</b><br><small>covered</small></span></div>
 		</div>
-		<span class="small text-body-secondary">Files processed <strong class="text-body tb-num">#local.stats.numFiles#</strong></span>
-		<button
-			type="button"
-			class="btn btn-sm btn-outline-secondary ms-auto"
-			@click="coverageOpen = !coverageOpen"
-			:aria-expanded="coverageOpen"
-			aria-controls="tb-coverage-details"
-		>
-			<svg class="tb-icon tb-chevron" :class="{ 'tb-chevron--open': coverageOpen }" aria-hidden="true"><use href="##i-chevron-right"/></svg> Details
-		</button>
-	</header>
+		<div class="min-w-0">
+			<h2 id="tb-coverage-title" class="h6 mb-1 d-flex align-items-center gap-2">
+				<svg class="tb-icon" aria-hidden="true"><use href="##i-graph-up-arrow"/></svg> Code coverage
+				<span class="badge text-bg-secondary fw-normal">BoxLang code profiler</span>
+			</h2>
+			<div class="progress-stacked cv-stack mb-2">
+				<div class="progress" style="width:#local.percent#%"><div class="progress-bar cv-fill-#local.tone#"></div></div>
+				<div class="progress" style="width:#100 - local.percent#%"><div class="progress-bar cv-rest"></div></div>
+			</div>
+			<div class="d-flex flex-wrap gap-2 align-items-center">
+				<span class="small text-body-secondary tb-num">#numberFormat( local.stats.totalCoveredLines )# of #numberFormat( local.stats.totalExecutableLines )# lines &middot; #local.stats.numFiles# files</span>
+				<span class="tb-chip tb-chip--plain"><span class="cv-dot cv-fill-good"></span> #local.counts.good# at #local.good#%+</span>
+				<span class="tb-chip tb-chip--plain"><span class="cv-dot cv-fill-mid"></span> #local.counts.mid# mid</span>
+				<span class="tb-chip tb-chip--plain"><span class="cv-dot cv-fill-bad"></span> #local.counts.bad# at #local.bad#% or below</span>
+			</div>
+		</div>
+		<div class="d-flex flex-column gap-2">
+			<cfif len( local.browserURL )>
+				<a class="btn btn-primary btn-sm" href="#encodeForHtml( local.browserURL )#" target="_blank" rel="noopener">
+					<svg class="tb-icon" aria-hidden="true"><use href="##i-box-arrow-up-right"/></svg> Open coverage browser
+				</a>
+			</cfif>
+			<button type="button" class="btn btn-outline-secondary btn-sm" @click="coverageOpen = !coverageOpen" :aria-expanded="coverageOpen" aria-controls="tb-coverage-details">
+				<svg class="tb-icon tb-chevron" :class="{ 'tb-chevron--open': coverageOpen }" aria-hidden="true"><use href="##i-chevron-right"/></svg> Details
+			</button>
+		</div>
+	</div>
 
-	<div id="tb-coverage-details" class="card-body" x-show="coverageOpen" x-cloak>
-		<cfif len( local.data.sonarQubeResults )>
-			<p class="small">SonarQube coverage XML written to <code>#encodeForHtml( local.data.sonarQubeResults )#</code></p>
-		</cfif>
-		<cfif len( local.data.coberturaResults )>
-			<p class="small">Cobertura coverage XML written to <code>#encodeForHtml( local.data.coberturaResults )#</code></p>
-		</cfif>
-		<cfif len( local.data.lcovResults )>
-			<p class="small">LCOV coverage file written to <code>#encodeForHtml( local.data.lcovResults )#</code></p>
-		</cfif>
-		<cfif len( local.data.browserResults )>
-			<p class="small">Coverage browser written to <code>#encodeForHtml( local.data.browserResults )#</code></p>
+	<div id="tb-coverage-details" class="cv-details" x-show="coverageOpen" x-cloak>
+		<cfif arrayLen( local.reports )>
+			<div class="d-flex flex-wrap gap-2 mb-3">
+				<cfloop array="#local.reports#" item="local.report">
+					<span class="cv-rep" title="#encodeForHtml( local.report.label )#"><svg class="tb-icon" aria-hidden="true"><use href="##i-#local.report.icon#"/></svg> #encodeForHtml( local.report.label )#: #encodeForHtml( local.report.path )#</span>
+				</cfloop>
+			</div>
 		</cfif>
 
-		<div class="row g-4">
-			<cfloop list="Best,Worst" item="thisKind">
-				<cfset local.files = local.stats[ "qryFiles#thisKind#Coverage" ]>
-				<div class="col-lg-6">
-					<h3 class="h6">Files with #lCase( thisKind )# coverage</h3>
-					<ol class="list-unstyled d-grid gap-2 mb-0">
-						<cfloop query="local.files">
-							<cfset local.filePercent = numberFormat( local.files.percCoverage * 100, "9.9" )>
-							<li class="d-flex flex-wrap align-items-center gap-2">
-								<span class="tb-mono small flex-grow-1 text-break">
-									#encodeForHtml( replaceNoCase( local.files.filePath, variables.testbox.getCoverageService().getCoverageOptions().pathToCapture, "" ) )#
-									<cfif len( compileError )>
-										<span class="badge text-bg-danger">Failed to compile</span>
-									</cfif>
-								</span>
-								<div class="progress tb-coverage__bar position-relative" role="progressbar" aria-valuenow="#local.filePercent#" aria-valuemin="0" aria-valuemax="100">
-									<div class="progress-bar bg-#encodeForHtml( variables.helper.coverageTone( local.filePercent, variables.testbox ) )#" style="width: #local.filePercent#%"></div>
-									<div class="progress-bar bg-secondary" style="width: #100 - local.filePercent#%"></div>
-									<span class="position-absolute top-0 start-0 w-100 h-100 d-flex align-items-center justify-content-center text-light tb-num">#local.filePercent#%</span>
-								</div>
-							</li>
-						</cfloop>
-					</ol>
+		<div class="cv-two">
+			<cfloop list="Best,Worst" item="local.kind">
+				<cfset local.files = local.stats[ "qryFiles#local.kind#Coverage" ]>
+				<div>
+					<h3 class="h6">Files with #lCase( local.kind )# coverage</h3>
+					<cfloop query="local.files">
+						<cfset local.filePercent = numberFormat( local.files.percCoverage * 100, "9.9" )>
+						<cfset local.fileTone    = local.browser.percentToTone( local.filePercent )>
+						<div class="cv-li">
+							<span class="tb-mono">#encodeForHtml( replaceNoCase( local.files.filePath, local.options.pathToCapture, "" ) )#</span>
+							<cfif len( local.files.compileError )><span class="badge text-bg-danger">Failed to compile</span></cfif>
+							<div class="progress cv-bar"><div class="progress-bar cv-fill-#local.fileTone#" style="width:#local.filePercent#%"></div></div>
+							<strong class="cv-#local.fileTone# tb-num cv-li__pct">#local.filePercent#%</strong>
+						</div>
+					</cfloop>
 				</div>
 			</cfloop>
 		</div>
+		<p class="small text-body-secondary mt-3 mb-0">
+			Thresholds <strong>#local.bad#</strong> and <strong>#local.good#</strong> come from the <code>coverageThresholds</code> option. The colors and chips follow them.
+		</p>
 	</div>
 </section>
 </cfoutput>

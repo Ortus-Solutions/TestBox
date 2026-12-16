@@ -1,137 +1,74 @@
 <!---
-	Template for outputting overview stats about the line coverage details that were captured.
+	Overview stats about the line coverage details that were captured, in the same style as the HTML reporters.
+	Expects: stats, coverageData, codeBrowser and pathToCapture. The standalone coverage report shows it expanded.
  --->
-<cfset ASSETS_DIR=expandPath( "/testbox/system/reports/assets" )>
+<cfset local.percent = numberFormat( stats.percTotalCoverage * 100, "9.9" )>
+<cfset local.tone    = codeBrowser.percentToTone( local.percent )>
+<cfset local.counts  = structKeyExists( coverageData, "qryData" ) ? codeBrowser.toneCounts( coverageData.qryData ) : { good : 0, mid : 0, bad : 0 }>
+<cfset local.opts    = getCoverageOptions().coverageTresholds>
+<cfset local.reports = []>
+<cfif len( coverageData.coberturaResults )><cfset arrayAppend( local.reports, { icon : "braces", label : "Cobertura", path : coverageData.coberturaResults } )></cfif>
+<cfif len( coverageData.lcovResults )><cfset arrayAppend( local.reports, { icon : "braces", label : "LCOV", path : coverageData.lcovResults } )></cfif>
+<cfif len( coverageData.sonarQubeResults )><cfset arrayAppend( local.reports, { icon : "braces", label : "SonarQube", path : coverageData.sonarQubeResults } )></cfif>
+<cfif len( coverageData.browserResults )><cfset arrayAppend( local.reports, { icon : "eye", label : "Browser", path : coverageData.browserResults } )></cfif>
 <cfoutput>
-<cfif isDefined( 'stats' )>
-	<cfset totalProjectCoverage = numberFormat( stats.percTotalCoverage * 100, '9.9' )>
-	<div class="list-group mb-2">
-		<div
-			class="list-group-item list-group-item-info p-2"
-			id="coverageStats"
-		>
-			<div class="d-flex flex-fill justify-content-between align-items-stretch expand-collapse"
-				data-toggle="collapse"
-				data-target="##coverage-stats"
-				aria-expanded="false"
-				aria-controls="coverage-stats"
-				style="cursor: pointer;"
-			>
-				<div class="d-flex align-items-start flex-column">
-					<h3 class="mb-auto">
-						<i class="fas fa-microscope"></i> Code Coverage Stats
-					</h3>
-
-					<cfif len( coverageData.sonarQubeResults ) >
-						<h5 class="mt-2">
-							SonarQube code coverage XML file generated in <br>
-							<span class="badge badge-info">#coverageData.sonarQubeResults#</span>
-						</h5>
-					</cfif>
-
-					<cfif len( coverageData.coberturaResults ) >
-						<h5 class="mt-2">
-							Cobertura code coverage XML file generated in <br>
-							<span class="badge badge-info">#coverageData.coberturaResults#</span>
-						</h5>
-					</cfif>
-
-					<cfif len( coverageData.lcovResults ) >
-						<h5 class="mt-2">
-							LCOV code coverage file generated in <br>
-							<span class="badge badge-info">#coverageData.lcovResults#</span>
-						</h5>
-					</cfif>
-
-					<cfif len( coverageData.browserResults ) >
-						<h5 class="mt-1">
-							Coverage Browser generated in <br>
-							<span class="badge badge-info">#coverageData.browserResults#</span>
-						</h5>
-					</cfif>
-				</div>
-				<div class="d-flex align-items-end flex-column">
-					<div class="text-right">
-						<button
-							class="btn btn-link py-0"
-							style="text-decoration: none;"
-							id="btn_coverageStats"
-							title="Show coverage stats"
-						>
-							<i class="fas fa-plus-square plus-minus h2"></i>
-						</button>
-					</div>
-					<div class="mt-auto text-right">
-						<span class="h5">Files Processed:<span class="badge badge-info ml-1">#stats.numFiles#</span></span>
-						<div class="d-inline-block ml-2">
-							<div class="d-inline-block align-bottom" style="width:200px;">
-								<div class="ml-1 progress position-relative" style="height: 1.4rem;">
-									<div class="progress-bar bg-#codeBrowser.percentToContextualClass(totalProjectCoverage)#" role="progressbar" style="width: #totalProjectCoverage#%" aria-valuenow="#totalProjectCoverage#" aria-valuemin="0" aria-valuemax="100">
-									</div>
-									<div class="progress-bar bg-secondary" role="progressbar" style="width: #100 - totalProjectCoverage#%" aria-valuenow="#100 - totalProjectCoverage#" aria-valuemin="0" aria-valuemax="100">
-									</div>
-									<span class="justify-content-center text-light d-flex position-absolute w-100" style="line-height: 1.25rem; font-size: 1.2rem;">
-										#totalProjectCoverage#% coverage
-									</span>
-								</div>
-							</div>
-						</div>
-					</div>
-				</div>
+<cfif isDefined( "stats" )>
+<section class="cv-card cv-#local.tone# mb-3" id="coverageStats">
+	<div class="cvc">
+		<div class="cv-ring" style="--p:#local.percent#" role="img" aria-label="#local.percent# percent covered">
+			<div><span><b>#local.percent#%</b><br><small>covered</small></span></div>
+		</div>
+		<div class="min-w-0">
+			<h2 class="h6 mb-1 d-flex align-items-center gap-2">
+				<svg class="tb-icon" aria-hidden="true"><use href="##i-graph-up-arrow"/></svg> Code coverage report
+				<span class="badge text-bg-secondary fw-normal">BoxLang code profiler</span>
+			</h2>
+			<div class="progress-stacked cv-stack mb-2">
+				<div class="progress" style="width:#local.percent#%"><div class="progress-bar cv-fill-#local.tone#"></div></div>
+				<div class="progress" style="width:#100 - local.percent#%"><div class="progress-bar cv-rest"></div></div>
 			</div>
-
-			<cfset bestCoverageHasCoveredFiles = ArraySum(ValueArray(stats.qryFilesBestCoverage, "percCoverage")) GT 0 >
-			<cfset worstCoverageHasCoveredFiles = ArraySum(ValueArray(stats.qryFilesWorstCoverage, "percCoverage")) GT 0 >
-
-			<div id="coverage-stats" class="debugdata mt-2 collapse" data-specid="coverageStats">
-				<ul class="list-group">
-					<cfif bestCoverageHasCoveredFiles >
-						<li class="list-group-item">
-							<h4>Files with best coverage:</h4>
-							<ol class="list-group">
-								<cfloop query="stats.qryFilesBestCoverage">
-									<cfset qTarget         = stats.qryFilesBestCoverage>
-									<cfset percentage      = numberFormat( qTarget.percCoverage * 100, '9.9' )>
-									<cfset trimmedFilePath = replaceNoCase( qTarget.filePath, pathToCapture, '' )>
-									<li class="list-group-item">
-										<span class="col-9">#trimmedFilePath#</span>
-										<div class=" col-3 d-inline-flex float-right">
-											<div class="progress position-relative w-100">
-												<div class="progress-bar bg-#codeBrowser.percentToContextualClass( percentage )#" role="progressbar" style="width: #percentage#%" aria-valuenow="#percentage#" aria-valuemin="0" aria-valuemax="100"></div>
-												<div class="progress-bar bg-secondary" role="progressbar" style="width: #100-percentage#%" aria-valuenow="#100-percentage#" aria-valuemin="0" aria-valuemax="100"></div>
-												<span class="justify-content-center text-light d-flex position-absolute w-100">#percentage#% coverage</span>
-											</div>
-										</div>
-									</li>
-								</cfloop>
-							</ol>
-						</li>
-					</cfif>
-					<cfif worstCoverageHasCoveredFiles >
-						<li class="list-group-item">
-							<h4>Files with worst coverage:</h4>
-							<ol class="list-group">
-								<cfloop query="stats.qryFilesWorstCoverage">
-									<cfset qTarget      	= stats.qryFilesWorstCoverage>
-									<cfset percentage 		= numberFormat( qTarget.percCoverage * 100, '9.9' )>
-									<cfset trimmedFilePath 	= replaceNoCase( qTarget.filePath, pathToCapture, '' )>
-									<li class="list-group-item">
-										<span class="col-9">#trimmedFilePath#</span>
-										<div class=" col-3 d-inline-flex float-right">
-											<div class="progress position-relative w-100">
-												<div class="progress-bar bg-#codeBrowser.percentToContextualClass( percentage )#" role="progressbar" style="width: #percentage#%" aria-valuenow="#percentage#" aria-valuemin="0" aria-valuemax="100"></div>
-												<div class="progress-bar bg-secondary" role="progressbar" style="width: #100-percentage#%" aria-valuenow="#100-percentage#" aria-valuemin="0" aria-valuemax="100"></div>
-												<span class="justify-content-center text-light d-flex position-absolute w-100">#percentage#% coverage</span>
-											</div>
-										</div>
-									</li>
-								</cfloop>
-							</ol>
-						</li>
-					</cfif>
-				</ul>
+			<div class="d-flex flex-wrap gap-2 align-items-center">
+				<span class="small text-body-secondary tb-num">#numberFormat( stats.totalCoveredLines )# of #numberFormat( stats.totalExecutableLines )# lines &middot; #stats.numFiles# files</span>
+				<span class="tb-chip tb-chip--plain"><span class="cv-dot cv-fill-good"></span> #local.counts.good# at #local.opts.good#%+</span>
+				<span class="tb-chip tb-chip--plain"><span class="cv-dot cv-fill-mid"></span> #local.counts.mid# mid</span>
+				<span class="tb-chip tb-chip--plain"><span class="cv-dot cv-fill-bad"></span> #local.counts.bad# at #local.opts.bad#% or below</span>
 			</div>
 		</div>
+		<cfif len( coverageData.browserResults )>
+			<div class="d-flex flex-column gap-2">
+				<a class="btn btn-primary btn-sm" href="file://#( left( coverageData.browserResults, 1 ) == '/' ? '' : '/' )##encodeForHtml( coverageData.browserResults )#index.html" target="_blank" rel="noopener">
+					<svg class="tb-icon" aria-hidden="true"><use href="##i-box-arrow-up-right"/></svg> Open coverage browser
+				</a>
+			</div>
+		</cfif>
 	</div>
+
+	<div class="cv-details">
+		<cfif arrayLen( local.reports )>
+			<div class="d-flex flex-wrap gap-2 mb-3">
+				<cfloop array="#local.reports#" item="local.report">
+					<span class="cv-rep"><svg class="tb-icon" aria-hidden="true"><use href="##i-#local.report.icon#"/></svg> #encodeForHtml( local.report.label )#: #encodeForHtml( local.report.path )#</span>
+				</cfloop>
+			</div>
+		</cfif>
+		<div class="cv-two">
+			<cfloop list="Best,Worst" item="local.kind">
+				<cfset local.files = stats[ "qryFiles#local.kind#Coverage" ]>
+				<div>
+					<h3 class="h6">Files with #lCase( local.kind )# coverage</h3>
+					<cfloop query="local.files">
+						<cfset local.filePercent = numberFormat( local.files.percCoverage * 100, "9.9" )>
+						<cfset local.fileTone    = codeBrowser.percentToTone( local.filePercent )>
+						<div class="cv-li">
+							<span class="tb-mono">#encodeForHtml( replaceNoCase( local.files.filePath, pathToCapture, "" ) )#</span>
+							<div class="progress cv-bar"><div class="progress-bar cv-fill-#local.fileTone#" style="width:#local.filePercent#%"></div></div>
+							<strong class="cv-#local.fileTone# tb-num cv-li__pct">#local.filePercent#%</strong>
+						</div>
+					</cfloop>
+				</div>
+			</cfloop>
+		</div>
+	</div>
+</section>
 </cfif>
 </cfoutput>
