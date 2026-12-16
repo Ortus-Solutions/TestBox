@@ -44,7 +44,7 @@ component accessors=true {
 		var folder = getDirectoryFromPath( arguments.filePath );
 
 		if ( !directoryExists( folder ) ) {
-			directoryCreate( folder, true );
+			directoryCreate( folder );
 		}
 	}
 

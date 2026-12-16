@@ -36,7 +36,9 @@ component accessors=true {
 		var rateAttrs   = "line-rate=""#stats.lineRate#"" branch-rate=""0""";
 		var countAttrs  = "lines-covered=""#stats.covered#"" lines-valid=""#stats.valid#""";
 		var branchAttrs = "branches-covered=""0"" branches-valid=""0""";
-		var stamp       = int( createObject( "java", "java.lang.System" ).currentTimeMillis() / 1000 );
+		var epoch       = createDate( 1970, 1, 1 );
+		var utcNow      = dateConvert( "local2utc", now() );
+		var stamp       = dateDiff( "s", epoch, utcNow );
 		emit( "<coverage #rateAttrs# #countAttrs# #branchAttrs# complexity=""0"" version=""1.0"" timestamp=""#stamp#"">" );
 		emit( "<sources>" );
 		emit( "<source>#xmlFormat( len( getSourceRoot() ) ? getSourceRoot() : "." )#</source>" );
@@ -64,7 +66,7 @@ component accessors=true {
 		var folder = getDirectoryFromPath( arguments.filePath );
 
 		if ( !directoryExists( folder ) ) {
-			directoryCreate( folder, true );
+			directoryCreate( folder );
 		}
 	}
 
