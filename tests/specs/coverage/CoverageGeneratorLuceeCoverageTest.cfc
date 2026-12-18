@@ -39,6 +39,28 @@ component extends="testbox.system.BaseSpec" {
 				},
 				skip = !available
 			);
+
+			it(
+				title = "reports which arm of a decision ran",
+				body  = function(){
+					var model   = new system.coverage.data.CoverageGeneratorLuceeCoverage();
+					var fixture = expandPath( "/tests/resources/coverage/LuceeCoverage.cfm" );
+					model.isProviderAvailable();
+
+					model.beginCapture();
+					include "/tests/resources/coverage/LuceeCoverage.cfm";
+					model.endCapture( true );
+					model.getLineMetricsMap( fixture );
+					var decisions = model.getBranchDecisions( fixture );
+					model.endCapture();
+
+					expect( decisions ).toHaveLength( 1 );
+					expect( decisions[ 1 ].kind ).toBe( "if" );
+					expect( decisions[ 1 ].arms[ 1 ].hits ).toBeGT( 0, "the then arm ran" );
+					expect( decisions[ 1 ].arms[ 2 ].hits ).toBe( 0, "the else arm did not run" );
+				},
+				skip = !available || !new system.coverage.data.CoverageGeneratorLuceeCoverage().supportsBranchCoverage()
+			);
 		} );
 	}
 

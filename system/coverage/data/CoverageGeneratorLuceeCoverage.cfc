@@ -14,6 +14,9 @@
  * The agent takes an optional filter, {@code -javaagent:lucee-coverage-agent.jar=include=/path/to/src,exclude=/path/to/vendor},
  * so that only the code under test is instrumented. Tested with lucee-coverage 1.1.1 (use 1.1.1 or later on Lucee 7, 1.1.0 cannot read some of its page classes).
  *
+ * I also report branch coverage (which arm of every if, else if, switch, loop and catch ran) on Lucee 7.0.0.296 and
+ * later, which can parse a source file with {@code astFromPath()}. Older engines get line coverage only.
+ *
  * Select me with the coverage option {@code generator}: "testbox.system.coverage.data.CoverageGeneratorLuceeCoverage".
  */
 component extends="CoverageGenerator" accessors=true {
@@ -23,6 +26,7 @@ component extends="CoverageGenerator" accessors=true {
 	 */
 	function init(){
 		super.init();
+		variables.offsetsByFile = {};
 		return this;
 	}
 
@@ -44,13 +48,24 @@ component extends="CoverageGenerator" accessors=true {
 
 		variables.templateCompiler = new TemplateCompiler_Lucee();
 		variables.PageSourceImpl   = createObject( "java", "lucee.runtime.PageSourceImpl" );
+		variables.offsetsByFile    = {};
 		return true;
+	}
+
+	/**
+	 * Branch coverage needs the parse of the sources that Lucee 7.0.0.296 added.
+	 *
+	 * @return true if the engine can parse a source file
+	 */
+	boolean function supportsBranchCoverage(){
+		return structKeyExists( getFunctionList(), "astFromPath" );
 	}
 
 	/**
 	 * Clear what was recorded and start recording.
 	 */
 	CoverageGenerator function beginCapture(){
+		variables.offsetsByFile = {};
 		variables.recorder.start();
 		return this;
 	}
@@ -100,19 +115,47 @@ component extends="CoverageGenerator" accessors=true {
 			return {};
 		}
 
+		var canonicalPath = jFile.getCanonicalPath();
+		var pageHits      = variables.recorder.pageHits(
+			page.getClass(),
+			canonicalPath,
+			javacast( "int", getScriptOffsetShift() )
+		);
+
+		// The statement offsets are what the branch analysis joins with a parse of the source
+		var offsets = structNew( "ordered" );
+		for ( var entry in pageHits.getOffsets().entrySet() ) {
+			offsets[ toString( entry.getKey() ) ] = entry.getValue();
+		}
+		variables.offsetsByFile[ arguments.filePath ] = offsets;
+
 		var result = createObject( "java", "java.util.LinkedHashMap" ).init();
-		for (
-			var entry in variables.recorder
-				.lineHits(
-					page.getClass(),
-					jFile.getCanonicalPath(),
-					javacast( "int", getScriptOffsetShift() )
-				)
-				.entrySet()
-		) {
+		for ( var entry in pageHits.getLines().entrySet() ) {
 			result[ javacast( "int", entry.getKey() ) ] = javacast( "int", entry.getValue() );
 		}
 		return result;
+	}
+
+	/**
+	 * Which arms of the decisions of a file ran. The statement hits come from the last
+	 * getLineMetricsMap() call for this file, the decisions from a parse of its source.
+	 * A file that cannot be parsed has no branch figures.
+	 *
+	 * @filePath the absolute path to the file to gather branch coverage for
+	 *
+	 * @return array of decisions, see CoverageGenerator.getBranchDecisions()
+	 */
+	array function getBranchDecisions( required string filePath ){
+		if ( !structKeyExists( variables.offsetsByFile, arguments.filePath ) ) {
+			return [];
+		}
+		var offsets = variables.offsetsByFile[ arguments.filePath ];
+		try {
+			var decisions = new testbox.system.coverage.branches.Decisions().find( arguments.filePath, offsets );
+			return new testbox.system.coverage.branches.Branches().count( decisions, offsets );
+		} catch ( any e ) {
+			return [];
+		}
 	}
 
 	/**
