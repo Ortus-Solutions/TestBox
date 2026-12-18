@@ -47,6 +47,9 @@ Final Stats
 Code Coverage
 #getDividerLine()#
 [Total Coverage: #numberFormat( results.getCoverageData().stats.percTotalCoverage*100, '9.9' )#%]
+<cfif structKeyExists( results.getCoverageData().stats, "hasBranchCoverage" ) AND results.getCoverageData().stats.hasBranchCoverage>
+[Branch Coverage: #numberFormat( results.getCoverageData().stats.percBranchCoverage*100, '9.9' )#% (#results.getCoverageData().stats.totalCoveredBranches# of #results.getCoverageData().stats.totalBranches# branches)]
+</cfif>
 #space()#
 </cfif>
 <!--- Final Test Stats --->

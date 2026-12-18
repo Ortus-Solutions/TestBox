@@ -607,6 +607,13 @@ component accessors="true" {
 				"totalExecutableLines" : coverageData.stats.totalExecutableLines,
 				"totalCoveredLines"    : coverageData.stats.totalCoveredLines
 			};
+			// Branch figures are there when the coverage provider can tell which branches ran
+			if ( structKeyExists( coverageData.stats, "hasBranchCoverage" ) ) {
+				result.coverage.data.stats[ "hasBranchCoverage" ]    = coverageData.stats.hasBranchCoverage;
+				result.coverage.data.stats[ "percBranchCoverage" ]   = coverageData.stats.percBranchCoverage;
+				result.coverage.data.stats[ "totalBranches" ]        = coverageData.stats.totalBranches;
+				result.coverage.data.stats[ "totalCoveredBranches" ] = coverageData.stats.totalCoveredBranches;
+			}
 		}
 
 		return result;
