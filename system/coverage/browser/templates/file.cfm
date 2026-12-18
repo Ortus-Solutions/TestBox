@@ -1,7 +1,7 @@
 <cfscript>
 	missed     = fileData.numExecutableLines - fileData.numCoveredLines
 	tone       = percentToTone( percentage )
-	sourceJSON = scriptSafe( serializeJSON( listToArray( replace( fileContents, char( 13 ), "", "all" ), char( 10 ), true ) ) )
+	sourceJSON = scriptSafe( serializeJSON( listToArray( replace( fileContents, chr( 13 ), "", "all" ), chr( 10 ), true ) ) )
 	hitsJSON   = scriptSafe( lineHits )
 	folder     = getDirectoryFromPath( fileData.relativeFilePath )
 	hasError   = len( fileData.compileError ?: "" )
