@@ -1,0 +1,65 @@
+/**
+ * This tests that every page of the coverage browser shows the source of its own file.
+ */
+component extends="testbox.system.BaseSpec" {
+
+	function run(){
+		if ( !structKeyExists( server, "boxlang" ) && !structKeyExists( server, "lucee" ) ) {
+			return;
+		}
+
+		describe( "Coverage browser pages", function(){
+			it( "show the source of their own file when many pages are generated", function(){
+				var out   = getTempDirectory() & "tb-cov-#createUUID()#/";
+				var src   = getTempDirectory() & "tb-cov-src-#createUUID()#/";
+				var count = 24;
+				directoryCreate( src );
+
+				var qry = queryNew(
+					"filePath,relativeFilePath,numLines,numCoveredLines,numExecutableLines,percCoverage,lineData,compileError",
+					"varchar,varchar,integer,integer,integer,double,object,varchar"
+				);
+				for ( var i = 1; i <= count; i++ ) {
+					fileWrite( src & "File#i#.cfc", "marker#i# = #i#" );
+					queryAddRow(
+						qry,
+						{
+							"filePath"           : src & "File#i#.cfc",
+							"relativeFilePath"   : "File#i#.cfc",
+							"numLines"           : 1,
+							"numCoveredLines"    : 1,
+							"numExecutableLines" : 1,
+							"percCoverage"       : 1,
+							"lineData"           : { "1" : 1 },
+							"compileError"       : ""
+						}
+					);
+				}
+				var stats = {
+					"numFiles"             : count,
+					"percTotalCoverage"    : 1,
+					"totalCoveredLines"    : count,
+					"totalExecutableLines" : count
+				};
+
+				try {
+					new system.coverage.browser.CodeBrowser( { "good" : 85, "bad" : 50 } ).generateBrowser(
+						qry,
+						stats,
+						out
+					);
+
+					for ( var i = 1; i <= count; i++ ) {
+						var page = fileRead( out & "File#i#.cfc.html" );
+						expect( page ).toInclude( "marker#i# = #i#", "File#i#.cfc shows its own source" );
+						expect( page ).toInclude( "File#i#.cfc" );
+					}
+				} finally {
+					directoryDelete( out, true );
+					directoryDelete( src, true );
+				}
+			} );
+		} );
+	}
+
+}
