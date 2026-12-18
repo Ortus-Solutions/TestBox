@@ -69,8 +69,9 @@ component extends="testbox.system.BaseSpec" {
 				title = "detects the lucee-coverage recorder on Lucee when it is loaded",
 				body  = function(){
 					var model = new system.coverage.CoverageService( { "enabled" : true } );
-					expect( model.getCoverageGenerator() ).toBeInstanceOf(
-						"system.coverage.data.CoverageGeneratorLuceeCoverage"
+					// The component path differs between engines, the name does not
+					expect( listLast( getMetadata( model.getCoverageGenerator() ).name, "." ) ).toBe(
+						"CoverageGeneratorLuceeCoverage"
 					);
 					expect( model.getCoverageEnabled() ).toBeTrue();
 				},
