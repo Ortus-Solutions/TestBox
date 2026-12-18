@@ -51,7 +51,32 @@ component extends="testbox.system.BaseSpec" {
 				expect( options.cobertura.XMLOutputPath ).toBe( "" );
 				expect( options.lcov.outputPath ).toBe( "" );
 				expect( options.isBatched ).toBeFalse();
+				expect( options.generator ).toBe( "" );
 			} );
+
+			it( "loads the generator named by the generator option", function(){
+				var model = new system.coverage.CoverageService( {
+					"enabled"   : true,
+					"generator" : "testbox.system.coverage.data.CoverageGenerator"
+				} );
+
+				expect( model.getCoverageGenerator() ).toBeInstanceOf( "testbox.system.coverage.data.CoverageGenerator" );
+				// The abstract generator cannot capture, so coverage turns itself off
+				expect( model.getCoverageEnabled() ).toBeFalse();
+			} );
+
+			it(
+				title = "detects the lucee-coverage recorder on Lucee when it is loaded",
+				body  = function(){
+					var model = new system.coverage.CoverageService( { "enabled" : true } );
+					// The component path differs between engines, the name does not
+					expect( listLast( getMetadata( model.getCoverageGenerator() ).name, "." ) ).toBe(
+						"CoverageGeneratorLuceeCoverage"
+					);
+					expect( model.getCoverageEnabled() ).toBeTrue();
+				},
+				skip = !server.keyExists( "lucee" ) || !new system.coverage.data.CoverageGeneratorLuceeCoverage().isProviderAvailable()
+			);
 
 			describe( "enabled coverage, disabled coverage batching", function(){
 				beforeEach( function(){
