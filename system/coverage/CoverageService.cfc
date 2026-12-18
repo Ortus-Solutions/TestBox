@@ -14,7 +14,7 @@
  * pathToCapture Absolute path to root folder to capture coverage. Typically your web root
  * whitelist A comma-delimited list of file globbing paths relative to your pathToCapture of the ONLY files to match.  When emtpy, everything is matched by default
  * blacklist A comma-delimited list of file globbing paths relative to your pathToCapture of files to ignore
- * generator Optional class path of a CoverageGenerator to use instead of the auto-detected one, e.g. testbox.system.coverage.data.CoverageGeneratorLuceeCoverage
+ * generator Optional class path of a CoverageGenerator to use instead of the auto-detected one (BoxLang profiler, then FusionReactor, then the lucee-coverage recorder on Lucee when it is loaded), e.g. testbox.system.coverage.data.CoverageGeneratorLuceeCoverage
  *
  */
 component accessors="true" {
@@ -364,8 +364,9 @@ component accessors="true" {
 	 *
 	 * Auto-detects the engine provider: BoxLang when {@code server} exposes the
 	 * "boxlang" key AND its code-profiling provider reports available (profiler
-	 * service reachable + {@code codeProfilerEnabled} config on), otherwise the
-	 * FusionReactor provider. The {@code generator} option names a CoverageGenerator
+	 * service reachable + {@code codeProfilerEnabled} config on), then
+	 * FusionReactor, then the lucee-coverage recorder on Lucee when it is loaded.
+	 * Without any of them the FusionReactor provider is returned, and turns coverage off. The {@code generator} option names a CoverageGenerator
 	 * class path and skips the detection.
 	 */
 	private component function loadCoverageGenerator(){
@@ -377,6 +378,23 @@ component accessors="true" {
 			var boxLangGenerator = new data.CoverageGeneratorBoxLang();
 			if ( boxLangGenerator.isProviderAvailable() ) {
 				return boxLangGenerator;
+			}
+		}
+
+		// On Lucee, FusionReactor keeps priority. The lucee-coverage recorder is the fallback when FusionReactor is not there.
+		if ( server.keyExists( "lucee" ) ) {
+			try {
+				var fusionReactorGenerator = new data.CoverageGeneratorFusionReactor();
+				if ( fusionReactorGenerator.isProviderAvailable() ) {
+					return fusionReactorGenerator;
+				}
+			} catch ( any e ) {
+				// A FusionReactor that cannot be probed is no FusionReactor: try the recorder
+			}
+
+			var luceeCoverageGenerator = new data.CoverageGeneratorLuceeCoverage();
+			if ( luceeCoverageGenerator.isProviderAvailable() ) {
+				return luceeCoverageGenerator;
 			}
 		}
 
