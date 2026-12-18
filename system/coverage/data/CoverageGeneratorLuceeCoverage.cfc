@@ -12,7 +12,7 @@
  * {@code -javaagent:lucee-coverage-agent.jar} or as the OSGi bundle configured as Lucee's execution log,
  * and the pages are compiled after that, so a page compiled before has no metrics.
  * The agent takes an optional filter, {@code -javaagent:lucee-coverage-agent.jar=include=/path/to/src,exclude=/path/to/vendor},
- * so that only the code under test is instrumented. Tested with lucee-coverage 1.1.0.
+ * so that only the code under test is instrumented. Tested with lucee-coverage 1.1.1 (use 1.1.1 or later on Lucee 7, 1.1.0 cannot read some of its page classes).
  *
  * Select me with the coverage option {@code generator}: "testbox.system.coverage.data.CoverageGeneratorLuceeCoverage".
  */
