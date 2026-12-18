@@ -9,6 +9,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- The coverage browser no longer fails on Lucee (6 and 7) with `No matching function [CHAR] found`: the page template uses `chr()`.
+
 ## [7.3.0] - 2026-12-16
 
 ### Added
