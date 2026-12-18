@@ -80,11 +80,8 @@ component accessors=true {
 		// Created individual files now that skeleton is online
 		var fileStream = variables.streamBuilder.new( dataStream );
 
-		// Don't use parallel if in Adobe, it sucks!
-		if ( server.keyExists( "lucee" ) ) {
-			fileStream.parallel();
-		}
-
+		// Not in parallel: the page templates assign unscoped variables, which live in this component's variables
+		// scope and would be shared by the threads (a page then shows the source of another file).
 		fileStream.forEach( function( fileData ){
 			// Coverage files are named after "real" files
 			var theFile = "#browserOutputDir & fileData.relativeFilePath#.html";
