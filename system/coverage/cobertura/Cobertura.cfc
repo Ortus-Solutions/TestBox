@@ -33,9 +33,9 @@ component accessors=true {
 		variables.out = [];
 		emit( "<?xml version=""1.0"" encoding=""UTF-8""?>" );
 
-		var rateAttrs   = "line-rate=""#stats.lineRate#"" branch-rate=""0""";
+		var rateAttrs   = "line-rate=""#stats.lineRate#"" branch-rate=""#stats.branchRate#""";
 		var countAttrs  = "lines-covered=""#stats.covered#"" lines-valid=""#stats.valid#""";
-		var branchAttrs = "branches-covered=""0"" branches-valid=""0""";
+		var branchAttrs = "branches-covered=""#stats.branchesCovered#"" branches-valid=""#stats.branchesValid#""";
 		var epoch       = createDate( 1970, 1, 1 );
 		var utcNow      = dateConvert( "local2utc", now() );
 		var stamp       = dateDiff( "s", epoch, utcNow );
@@ -101,7 +101,7 @@ component accessors=true {
 			return;
 		}
 
-		emit( "<package #attrs# branch-rate=""0"" complexity=""0"">" );
+		emit( "<package #attrs# branch-rate=""#stats.branchRate#"" complexity=""0"">" );
 		emit( "<classes>" );
 		for ( var row in withLines ) {
 			writeClass( row );
@@ -118,12 +118,13 @@ component accessors=true {
 		var path     = replace( source, "\", "/", "all" );
 		var fileName = listLast( path, "/" );
 		var attrs    = "name=""#xmlFormat( fileName )#"" filename=""#xmlFormat( path )#""";
-		var rate     = "line-rate=""#toRate( arguments.row.percCoverage )#"" branch-rate=""0""";
+		var branches = getBranchData( arguments.row );
+		var rate     = "line-rate=""#toRate( arguments.row.percCoverage )#"" branch-rate=""#getBranchRate( arguments.row )#""";
 
 		emit( "<class #attrs# #rate# complexity=""0"">" );
 		var lines = [];
 		for ( var entry in sortedLines( arguments.row.lineData ) ) {
-			arrayAppend( lines, "<line number=""#entry.line#"" hits=""#entry.hits#"" branch=""false""/>" );
+			arrayAppend( lines, getLineElement( entry, branches ) );
 		}
 
 		// One method per file keeps consumers that expect methods happy
@@ -159,6 +160,62 @@ component accessors=true {
 		} );
 
 		return lines;
+	}
+
+	/**
+	 * The line element. A line that holds a decision reports its branches: how many ran, and one
+	 * condition per arm.
+	 */
+	private string function getLineElement( required struct entry, required struct branches ){
+		var key = toString( arguments.entry.line );
+		if ( !structKeyExists( arguments.branches, key ) ) {
+			return "<line number=""#arguments.entry.line#"" hits=""#arguments.entry.hits#"" branch=""false""/>";
+		}
+
+		var branch     = arguments.branches[ key ];
+		var coverage   = "#int( toRate( branch.covered / branch.total ) * 100 )#% (#branch.covered#/#branch.total#)";
+		var conditions = [];
+		var number     = 0;
+		for ( var arm in branch.arms ) {
+			arrayAppend(
+				conditions,
+				"<condition number=""#number#"" type=""jump"" coverage=""#arm.hits > 0 ? 100 : 0#%""/>"
+			);
+			number++;
+		}
+
+		return "<line number=""#arguments.entry.line#"" hits=""#arguments.entry.hits#"" branch=""true"" condition-coverage=""#coverage#""><conditions>#arrayToList( conditions, "" )#</conditions></line>";
+	}
+
+	/**
+	 * The branch data of a file, an empty struct when the data has no branch figures
+	 */
+	private struct function getBranchData( required row ){
+		if ( !structKeyExists( arguments.row, "branchData" ) || isNull( arguments.row.branchData ) ) {
+			return {};
+		}
+		return arguments.row.branchData;
+	}
+
+	/**
+	 * The rate of branches that ran in a file, 0 when it has no branches
+	 */
+	private numeric function getBranchRate( required row ){
+		var counts = getBranchCounts( arguments.row );
+		return counts.valid ? toRate( counts.covered / counts.valid ) : 0;
+	}
+
+	/**
+	 * Covered and total branches of a file
+	 */
+	private struct function getBranchCounts( required row ){
+		if ( !structKeyExists( arguments.row, "numBranches" ) ) {
+			return { covered : 0, valid : 0 };
+		}
+		return {
+			covered : val( arguments.row.numCoveredBranches ),
+			valid   : val( arguments.row.numBranches )
+		};
 	}
 
 	/**
@@ -211,11 +268,26 @@ component accessors=true {
 	 * Covered, executable and rate for a set of file rows
 	 */
 	private struct function getRowsStats( required array rows ){
-		var stats = { covered : 0, valid : 0, lineRate : 1 };
+		var stats = {
+			covered         : 0,
+			valid           : 0,
+			lineRate        : 1,
+			branchesCovered : 0,
+			branchesValid   : 0,
+			branchRate      : 0
+		};
 
 		for ( var row in arguments.rows ) {
 			stats.covered = stats.covered + row.numCoveredLines;
 			stats.valid   = stats.valid + row.numExecutableLines;
+
+			var counts = getBranchCounts( row );
+			stats.branchesCovered += counts.covered;
+			stats.branchesValid += counts.valid;
+		}
+
+		if ( stats.branchesValid ) {
+			stats.branchRate = toRate( stats.branchesCovered / stats.branchesValid );
 		}
 
 		if ( stats.valid ) {

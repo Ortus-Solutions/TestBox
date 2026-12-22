@@ -982,11 +982,25 @@ body {
 .cv-l{display:flex;min-width:max-content;border-left:3px solid transparent}
 .cv-l>i{font-style:normal;width:3.4em;text-align:right;padding-right:.9em;color:var(--tb-code-num);user-select:none}
 .cv-l>u{text-decoration:none;width:3.2em;text-align:right;padding-right:.8em;font-size:.72rem;color:var(--bs-secondary-color);user-select:none;align-self:center}
+.cv-l>s{text-decoration:none;width:3.4em;text-align:center;align-self:center;user-select:none}
+.cv-br{display:inline-block;font-size:.68rem;line-height:1.5;padding:0 .35em;border-radius:.6em;font-weight:600;text-decoration:none;cursor:help}
+.cv-br--full{background:rgba(var(--bs-success-rgb),.22);color:var(--bs-success-text-emphasis)}
+.cv-br--part{background:rgba(var(--bs-warning-rgb),.30);color:var(--bs-warning-text-emphasis)}
+.cv-l>s{cursor:pointer}
+.arm{display:inline-block;font:600 .68rem/1.45 var(--bs-font-sans-serif);padding:0 .5em;border-radius:.6em;margin-left:.35em;border:0}
+.arm.ok{background:rgba(var(--bs-success-rgb),.20);color:var(--bs-success-text-emphasis)}
+.arm.no{background:rgba(var(--bs-danger-rgb),.16);color:var(--bs-danger-text-emphasis);outline:1px dashed var(--bs-danger)}
+.arm.lead{background:none;color:var(--bs-secondary-color);padding:0;font-weight:500;margin-left:1em}
+.arm.more{background:var(--bs-secondary-bg);color:var(--bs-body-color);cursor:pointer}
+.cv-arms{display:flex;flex-wrap:wrap;gap:.25rem;padding:.3rem .8rem .4rem 8.4em;background:var(--bs-tertiary-bg);border-left:3px solid var(--bs-warning)}
+.cv-arms[hidden]{display:none}
+.cv-arms .arm{margin-left:0}
 .cv-l>code{white-space:pre;padding-right:1rem;font:inherit;background:none;color:inherit}
 .cv-l.hit{border-left-color:var(--bs-success);background:rgba(var(--bs-success-rgb),.10)}
 .cv-l.miss{border-left-color:var(--bs-danger);background:rgba(var(--bs-danger-rgb),.14)}
 .cv-l.miss>i{color:var(--bs-danger);font-weight:700}
 .cv-l.n>code{opacity:.92}
+.cv-l.hit.partial,.cv-l.miss.partial{border-left-color:var(--bs-warning)}
 .cv-l.focus{outline:2px solid var(--bs-primary);outline-offset:-2px}
 .cv-crumb{font-family:var(--bs-font-monospace);font-size:.85rem}
 .cvc{display:grid;grid-template-columns:auto 1fr auto;gap:1rem 1.5rem;align-items:center;padding:1rem 1.25rem}

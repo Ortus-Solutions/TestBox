@@ -135,6 +135,74 @@ component accessors=true {
 	}
 
 	/**
+	 * Implement me (optional): can this provider tell which branches of a file ran?
+	 *
+	 * Providers that answer true must also implement {@link #getBranchDecisions()}. The
+	 * default is false: the coverage data then carries no branch figures and the reports
+	 * show line coverage only.
+	 *
+	 * @return true if branch coverage is available, false if not
+	 */
+	boolean function supportsBranchCoverage(){
+		return false;
+	}
+
+	/**
+	 * Implement me (optional): return the decisions of a single file and how often each of
+	 * their arms ran. I am only called when {@link #supportsBranchCoverage()} is true.
+	 *
+	 * A decision is an if, a switch, a loop or a catch. Each one is a struct of
+	 * <ul>
+	 *   <li><code>kind</code>: "if", "switch", "loop" or "catch"</li>
+	 *   <li><code>line</code>: the 1-based line of the decision</li>
+	 *   <li><code>arms</code>: an array of <code>{ label, hits, measurable }</code>. An arm that is not
+	 *       measurable (an empty arm, for one) is left out of the figures.</li>
+	 * </ul>
+	 *
+	 * @filePath the absolute path to the file to gather branch coverage for
+	 *
+	 * @return array of decisions
+	 */
+	array function getBranchDecisions( required string filePath ){
+		return [];
+	}
+
+	/**
+	 * Group the arms of the decisions of a file by the line of their decision.
+	 *
+	 * The result is an ordered struct keyed by line number, each value a struct of
+	 * <code>total</code> (measurable arms), <code>covered</code> (arms that ran) and
+	 * <code>arms</code>, an array of <code>{ kind, label, hits }</code> in source order.
+	 * Reports read their branch figures from here.
+	 *
+	 * @decisions the decisions of a file, see {@link #getBranchDecisions()}
+	 */
+	struct function groupBranchesByLine( required array decisions ){
+		var branchData = structNew( "ordered" );
+
+		for ( var decision in arguments.decisions ) {
+			var line = toString( decision.line );
+
+			for ( var arm in decision.arms ) {
+				if ( !arm.measurable ) {
+					continue;
+				}
+				if ( !structKeyExists( branchData, line ) ) {
+					branchData[ line ] = { total : 0, covered : 0, arms : [] };
+				}
+				var entry = branchData[ line ];
+				entry.total++;
+				if ( arm.hits > 0 ) {
+					entry.covered++;
+				}
+				arrayAppend( entry.arms, { kind : decision.kind, label : arm.label, hits : arm.hits } );
+			}
+		}
+
+		return branchData;
+	}
+
+	/**
 	 *
 	 * @pathToCapture The full path to a folder of code.  Searched recursively
 	 * @whitelist     Comma-delimited list or array of file paths to include
@@ -165,9 +233,11 @@ component accessors=true {
 
 		// start data structure
 		var qryData = queryNew(
-			"filePath,relativeFilePath,filePathHash,numLines,numCoveredLines,numExecutableLines,percCoverage,lineData,compileError",
-			"varchar,varchar,varchar,integer,integer,integer,decimal,object,varchar"
+			"filePath,relativeFilePath,filePathHash,numLines,numCoveredLines,numExecutableLines,percCoverage,lineData,compileError,numBranches,numCoveredBranches,branchData",
+			"varchar,varchar,varchar,integer,integer,integer,decimal,object,varchar,integer,integer,object"
 		);
+
+		var branchesAvailable = supportsBranchCoverage();
 
 		for ( var theFile in fileList ) {
 			theFile = theFile.replace( "\", "/", "all" );
@@ -204,7 +274,10 @@ component accessors=true {
 				percCoverage       : 0,
 				filePathHash       : hash( theFile ),
 				// The error message when the file could not be compiled, empty otherwise
-				compileError       : ""
+				compileError       : "",
+				// Branch figures, 0 when the provider cannot tell
+				numBranches        : 0,
+				numCoveredBranches : 0
 			};
 			// Add this to query later
 			var lineData = createObject( "java", "java.util.LinkedHashMap" ).init();
@@ -292,8 +365,19 @@ component accessors=true {
 				// If there's no executable lines in the file, show it as 100% even though we can't divide by zero
 				strFiledata.percCoverage = 1;
 			}
+			// Branch coverage, when the provider has it. A file that did not compile has no branches to report.
+			var branchData = structNew( "ordered" );
+			if ( branchesAvailable && !len( strFiledata.compileError ) ) {
+				branchData = groupBranchesByLine( getBranchDecisions( theFile ) );
+				for ( var branchLine in branchData ) {
+					strFiledata.numBranches += branchData[ branchLine ].total;
+					strFiledata.numCoveredBranches += branchData[ branchLine ].covered;
+				}
+			}
+
 			queryAddRow( qryData, strFiledata );
-			qryData[ "lineData" ][ qryData.recordCount ] = lineData;
+			qryData[ "lineData" ][ qryData.recordCount ]   = lineData;
+			qryData[ "branchData" ][ qryData.recordCount ] = branchData;
 		}
 
 		// Return the data

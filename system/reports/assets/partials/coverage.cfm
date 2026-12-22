@@ -6,6 +6,7 @@
 <cfset local.percent  = numberFormat( local.stats.percTotalCoverage * 100, "9.9" )>
 <cfset local.tone     = local.browser.percentToTone( local.percent )>
 <cfset local.counts   = local.browser.toneCounts( local.data.qryData )>
+<cfset local.hasBranches = structKeyExists( local.stats, "hasBranchCoverage" ) AND local.stats.hasBranchCoverage>
 <cfset local.good     = local.options.coverageTresholds.good>
 <cfset local.bad      = local.options.coverageTresholds.bad>
 <cfset local.browserURL = "">
@@ -34,6 +35,9 @@
 			</div>
 			<div class="d-flex flex-wrap gap-2 align-items-center">
 				<span class="small text-body-secondary tb-num">#numberFormat( local.stats.totalCoveredLines )# of #numberFormat( local.stats.totalExecutableLines )# lines &middot; #local.stats.numFiles# files</span>
+				<cfif local.hasBranches>
+					<span class="small text-body-secondary tb-num">#numberFormat( local.stats.totalCoveredBranches )# of #numberFormat( local.stats.totalBranches )# branches (#numberFormat( local.stats.percBranchCoverage * 100, "9.9" )#%)</span>
+				</cfif>
 				<span class="tb-chip tb-chip--plain"><span class="cv-dot cv-fill-good"></span> #local.counts.good# at #local.good#%+</span>
 				<span class="tb-chip tb-chip--plain"><span class="cv-dot cv-fill-mid"></span> #local.counts.mid# mid</span>
 				<span class="tb-chip tb-chip--plain"><span class="cv-dot cv-fill-bad"></span> #local.counts.bad# at #local.bad#% or below</span>

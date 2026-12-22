@@ -50,6 +50,15 @@ component accessors=true {
 				var lineNode                           = xmlElemNew( coverageXML, "lineToCover" );
 				lineNode.XMLAttributes[ "lineNumber" ] = line;
 				lineNode.XMLAttributes[ "covered" ]    = covered;
+				// Sonar reads the branches of a line next to the line
+				if (
+					structKeyExists( row, "branchData" ) &&
+					!isNull( row.branchData ) &&
+					structKeyExists( row.branchData, line )
+				) {
+					lineNode.XMLAttributes[ "branchesToCover" ] = row.branchData[ line ].total;
+					lineNode.XMLAttributes[ "coveredBranches" ] = row.branchData[ line ].covered;
+				}
 				fileNode.XMLChildren.append( lineNode );
 			}
 			rootNode.XMLChildren.append( fileNode );

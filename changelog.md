@@ -9,6 +9,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- The new coverage option `generator` is the class path of the `CoverageGenerator` to use, instead of the one TestBox detects. It lets a project plug in its own coverage provider.
+- A coverage provider for Lucee that reads the [lucee-coverage](https://github.com/xdecock/lucee-coverage) line recorder (`CoverageGeneratorLuceeCoverage`), loaded as a `-javaagent` or as an OSGi bundle, an alternative to FusionReactor. It is detected on Lucee when the recorder is loaded and FusionReactor is not, or selected with the `generator` option.
+- Branch coverage. A coverage provider can now say which branch of every `if`/`else if`/`else`, `switch`, loop and `catch` ran, through the new `supportsBranchCoverage()` and `getBranchDecisions()` hooks of `CoverageGenerator`. The coverage query gets the `numBranches`, `numCoveredBranches` and `branchData` columns, and the stats get `hasBranchCoverage`, `totalBranches`, `totalCoveredBranches` and `percBranchCoverage`. Providers without the hooks keep reporting line coverage only.
+- The lucee-coverage provider reports branch coverage on Lucee 7.0.0.296 and later, which can parse a source file (`astFromPath()`).
+- Branch figures in the reports, whenever the provider has them: Cobertura (`branch-rate`, `branches-covered`/`branches-valid` and a `condition-coverage` with its conditions on every line that holds a decision), LCOV (`BRDA`, `BRF` and `BRH`), SonarQube (`branchesToCover` and `coveredBranches`), the code browser (branches per project, folder and file, a covered/total badge beside each decision, and chips for the arms that never ran, or for the ones that ran when those are fewer, with a button to show every arm), the HTML coverage card, the text, console and min text reporters, and the JSON result.
+
 ## [7.3.0] - 2026-12-16
 
 ### Added
