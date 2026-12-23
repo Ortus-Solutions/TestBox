@@ -11,6 +11,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [7.3.1] - 2026-12-23
 
+## [7.3.1] - 2026-12-23
+
 ### Fixed
 
 - TESTBOX-479 Code coverage with FusionReactor on Adobe ColdFusion and Lucee no longer errors with `could not find component or class with name [data.TemplateCompiler_Lucee]`: the template compilers are now created with the correct path.
@@ -199,7 +201,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - TESTBOX-400 Drop Adobe 2018 support
 
-[unreleased]: https://github.com/Ortus-Solutions/TestBox/compare/v7.3.0...HEAD
+[unreleased]: https://github.com/Ortus-Solutions/TestBox/compare/v7.3.1...HEAD
+[7.3.1]: https://github.com/Ortus-Solutions/TestBox/compare/v7.3.0...v7.3.1
 [7.3.0]: https://github.com/Ortus-Solutions/TestBox/compare/v7.2.2...v7.3.0
 [7.2.2]: https://github.com/Ortus-Solutions/TestBox/compare/v7.2.1...v7.2.2
 [7.2.1]: https://github.com/Ortus-Solutions/TestBox/compare/v7.2.0...v7.2.1
