@@ -81,6 +81,8 @@ component accessors=true {
 		var fileStream = variables.streamBuilder.new( dataStream );
 
 		// Don't use parallel if in Adobe, it sucks!
+		// The page templates keep what they assign in the local scope of their closure (local.x): an unscoped
+		// assignment would live in this component's variables scope, shared by the threads.
 		if ( server.keyExists( "lucee" ) ) {
 			fileStream.parallel();
 		}
