@@ -75,3 +75,14 @@ boxlang ~/.boxlang/modules/bx-audio/examples/03-house/house.bxs --bars=40 --out=
 ```
 
 `render.bxs` picks up `out/music.wav` automatically, or pass `--music=<file>`.
+
+## Making the voice sound human
+
+What fixed the intro, and what to try on any narration line:
+
+1. **Write what is shown and what is said separately.** `text` is for captions, `say` is what the voice reads. Respell only in `say`.
+2. **Commas are breaths.** `Introducing, Boxlang Code Coverage, with TestBox.` sounds like a person. The same line with no commas runs together and the voice breaks in an odd place.
+3. **Do not edit the audio to remove a pause.** Cutting silence out of a clip (the `tight` flag) made the line clipped and robotic. Let the voice phrase it.
+4. **Respell words the voice gets wrong, then check them.** Speak the line, transcribe it back with a speech recognizer, and keep the respelling that comes back right. Examples that worked: `Boxlang` (one word), `Code Pro-filer`, `Git Lab`, `L C O V`, `coverage kard`.
+5. **Do not end a line on "an artifact".** The voice runs "an" into the next word. "a downloadable artifact" is said clearly.
+6. **Audition several takes.** Render 4 or 5 versions of a hard line (plain, faster, with commas, two sentences, slower), listen, and pick.

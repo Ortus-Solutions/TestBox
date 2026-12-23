@@ -40,9 +40,9 @@ component extends="CoverageGenerator" accessors=true {
 
 		// Detect the template compiler used to force-load un-run files.
 		if ( listFindNoCase( "Railo,Lucee", server.coldfusion.productname ) ) {
-			variables.templateCompiler = new data.TemplateCompiler_Lucee();
+			variables.templateCompiler = new TemplateCompiler_Lucee();
 		} else {
-			variables.templateCompiler = new data.TemplateCompiler_Adobe();
+			variables.templateCompiler = new TemplateCompiler_Adobe();
 		}
 
 		return true;

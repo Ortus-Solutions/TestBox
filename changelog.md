@@ -9,6 +9,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [7.3.1] - 2026-12-23
+
+### Fixed
+
+- TESTBOX-479 Code coverage with FusionReactor on Adobe ColdFusion and Lucee no longer errors with `could not find component or class with name [data.TemplateCompiler_Lucee]`: the template compilers are now created with the correct path.
+
 ## [7.3.0] - 2026-12-16
 
 ### Added
