@@ -9,6 +9,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- Batched code coverage (`isBatched`) can now merge its batches. Before, the option never reached the merge, so the stats, code browser and report files held the last batch only. Give the batches of one run the same `batchId`, and each run a new one (new `batchId` coverage option, and URL parameter of the HTML and streaming runners). The lines of those batches are merged and their hits summed, and the SonarQube, Cobertura and LCOV files are written from the merged data. The data is kept in the server's temp directory, one set for each `pathToCapture` and `batchId`. Without a `batchId` nothing is merged or saved, as before. Set `cleanAfter` (coverage option and URL parameter) on the last batch of a run to delete the saved data of that run once its reports are written.
+- The SonarQube, Cobertura and LCOV coverage files can be written on Adobe ColdFusion 2023. The writers passed `directoryCreate()` more arguments than it takes there, and the SonarQube writer was not found on case sensitive file systems.
+
 ## [7.3.1] - 2026-12-23
 
 ## [7.3.1] - 2026-12-23
