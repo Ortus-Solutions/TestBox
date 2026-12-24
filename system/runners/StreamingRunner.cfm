@@ -33,6 +33,10 @@
 <cfparam name="url.coverageBlacklist"				default="/testbox">
 <!--- Enable batched code coverage reporter, useful for large test bundles which require spreading over multiple testbox run commands. --->
 <cfparam name="url.isBatched"						default="false">
+<!--- With isBatched: an ID shared by the batches of one run, and new for each run. Without it, coverage is not merged. --->
+<cfparam name="url.batchId"						default="">
+<!--- Set it on the last batch of a run to delete the saved coverage data of the run once its reports are written. --->
+<cfparam name="url.cleanAfter"					default="false" type="boolean">
 
 <cfscript>
 // Initialize streaming service and set SSE headers
@@ -54,6 +58,8 @@ testbox = new testbox.system.TestBox(
 			whitelist     : url.coverageWhitelist,
 			blacklist     : url.coverageBlacklist,
 			isBatched     : url.isBatched,
+			batchId       : url.batchId,
+			cleanAfter    : url.cleanAfter,
 			sonarQube     : { XMLOutputPath : url.coverageSonarQubeXMLOutputPath },
 			cobertura     : { XMLOutputPath : url.coverageCoberturaXMLOutputPath },
 			lcov          : { outputPath : url.coverageLcovOutputPath },
