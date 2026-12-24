@@ -77,11 +77,11 @@ component accessors=true {
 	 * Create the folder of a file path, with its parents, when it does not exist yet
 	 */
 	private function makeFolder( required string filePath ){
-		directoryCreate(
-			getDirectoryFromPath( arguments.filePath ),
-			true,
-			true
-		);
+		// One argument only: Adobe 2023 takes no more. The parents are created too.
+		var folder = getDirectoryFromPath( arguments.filePath );
+		if ( len( folder ) && !directoryExists( folder ) ) {
+			directoryCreate( folder );
+		}
 	}
 
 }
