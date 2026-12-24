@@ -19,7 +19,7 @@ component extends="testbox.system.BaseSpec" {
 					"filePath,relativeFilePath,numLines,numCoveredLines,numExecutableLines,percCoverage,lineData,compileError",
 					"varchar,varchar,integer,integer,integer,double,object,varchar"
 				);
-				queryAddRow(
+				addRow(
 					qry,
 					{
 						"filePath"           : src & "User.cfc",
@@ -55,6 +55,16 @@ component extends="testbox.system.BaseSpec" {
 				}
 			} );
 		} );
+	}
+
+	/**
+	 * Add one row from a struct, cell by cell: Lucee 5 reads a struct value in queryAddRow( query, struct ) as more than one cell
+	 */
+	private function addRow( required query qry, required struct row ){
+		queryAddRow( arguments.qry );
+		for ( var column in arguments.row ) {
+			querySetCell( arguments.qry, column, arguments.row[ column ] );
+		}
 	}
 
 }
