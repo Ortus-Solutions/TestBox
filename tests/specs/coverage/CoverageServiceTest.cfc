@@ -95,6 +95,20 @@ component extends="testbox.system.BaseSpec" {
 				expect( model.getCoverageEnabled() ).toBeFalse();
 			} );
 
+			it(
+				title = "detects the lucee-coverage recorder on Lucee when it is loaded",
+				body  = function(){
+					var model = new system.coverage.CoverageService( { "enabled" : true } );
+					// The component path differs between engines, the name does not
+					expect( listLast( getMetadata( model.getCoverageGenerator() ).name, "." ) ).toBe(
+						"CoverageGeneratorLuceeCoverage"
+					);
+					expect( model.getCoverageEnabled() ).toBeTrue();
+				},
+				// FusionReactor comes first when both are there
+				skip = !server.keyExists( "lucee" ) || !new system.coverage.data.CoverageGeneratorLuceeCoverage().isProviderAvailable() || new system.coverage.data.CoverageGeneratorFusionReactor().isProviderAvailable()
+			);
+
 			describe( "enabled coverage, disabled coverage batching", function(){
 				beforeEach( function(){
 					if ( structKeyExists( variables, "model" ) ) {

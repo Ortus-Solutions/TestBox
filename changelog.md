@@ -12,7 +12,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 
 - The new coverage option `generator` is the class path of the `CoverageGenerator` to use, instead of the one TestBox detects. It lets a project plug in its own coverage provider, which is built with the coverage options. The reports name what measured the run through the provider's `getProviderName()`.
-- A coverage provider for Lucee that reads the [lucee-coverage](https://github.com/xdecock/lucee-coverage) line recorder (`CoverageGeneratorLuceeCoverage`), loaded as a `-javaagent` or as an OSGi bundle, an alternative to FusionReactor. It needs lucee-coverage 2.0.0 or later. Select it with the `generator` option.
+- A coverage provider for Lucee that reads the [lucee-coverage](https://github.com/xdecock/lucee-coverage) line recorder (`CoverageGeneratorLuceeCoverage`), loaded as a `-javaagent` or as an OSGi bundle, an alternative to FusionReactor. It needs lucee-coverage 2.0.0 or later. It is detected on Lucee when the recorder is loaded and FusionReactor is not, or selected with the `generator` option.
 
 ### Fixed
 
