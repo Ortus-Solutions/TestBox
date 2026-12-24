@@ -23,11 +23,11 @@
 			<a href="#relPathToRoot#index.html">all files</a><cfloop list="#fileData.relativeFilePath#" delimiters="/" item="local.part" index="local.i"> / <cfif i == listLen( fileData.relativeFilePath, "/" )><span class="text-body">#encodeForHtml( part )#</span><cfelse>#encodeForHtml( part )#</cfif></cfloop>
 		</nav>
 
-		<section class="cv-hero cv-#tone#">
+		<section class="cv-hero cv-#local.tone#">
 			<div class="cv-ring cv-ring--sm" style="--p:#percentage#"><div><span><b>#percentage#%</b></span></div></div>
 			<div>
 				<h1 class="h5 mb-1 text-body tb-mono">#encodeForHtml( listLast( fileData.relativeFilePath, "/" ) )#</h1>
-				<div class="progress cv-bar mb-2 cv-bar--wide"><div class="progress-bar cv-fill-#tone#" style="width:#percentage#%"></div></div>
+				<div class="progress cv-bar mb-2 cv-bar--wide"><div class="progress-bar cv-fill-#local.tone#" style="width:#percentage#%"></div></div>
 				<div class="d-flex flex-wrap gap-2 align-items-center">
 					<span class="tb-chip tb-chip--plain tb-num">#fileData.numCoveredLines# covered</span>
 					<span class="tb-chip tb-chip--plain tb-num">#missed# missed</span>
