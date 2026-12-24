@@ -15,6 +15,9 @@
  * whitelist A comma-delimited list of file globbing paths relative to your pathToCapture of the ONLY files to match.  When emtpy, everything is matched by default
  * blacklist A comma-delimited list of file globbing paths relative to your pathToCapture of files to ignore
  * generator Optional class path of a CoverageGenerator to use instead of the auto-detected one (BoxLang profiler, then FusionReactor, then the lucee-coverage recorder on Lucee when it is loaded), e.g. testbox.system.coverage.data.CoverageGeneratorLuceeCoverage
+ * isBatched Boolean, for a run split over several requests: with a batchId, each one reports the coverage of all the batches so far
+ * batchId An ID shared by the batches of one run, and new for each run. Without it, nothing is merged
+ * cleanAfter Boolean, set it on the last batch of a run to delete the run's saved data once its reports are written
  *
  */
 component accessors="true" {
@@ -92,6 +95,11 @@ component accessors="true" {
 			// Prepare coverage data
 			var qryCoverageData = generateCoverageData( getCoverageOptions() );
 
+			if ( getCoverageOptions().isBatched ) {
+				qryCoverageData = variables.coverageReporter.processCoverageReport( qryCoverageData );
+			}
+
+			// The files are written after the merge, so that a batched run reports every batch so far
 			// SonarQube Integration
 			var sonarQubeResults = processSonarQube( qryCoverageData, getCoverageOptions() );
 
@@ -100,10 +108,6 @@ component accessors="true" {
 
 			// LCOV Integration
 			var lcovResults = processLcov( qryCoverageData, getCoverageOptions() );
-
-			if ( getCoverageOptions().isBatched ) {
-				qryCoverageData = variables.coverageReporter.processCoverageReport( qryCoverageData );
-			}
 
 			// Generate Stats
 			var stats = processStats( qryCoverageData );
@@ -121,6 +125,11 @@ component accessors="true" {
 				"lcovResults"      : lcovResults,
 				"browserResults"   : browserResults
 			} );
+
+			// Last, so that the data of a run survives a report that failed and the batch can be retried
+			if ( getCoverageOptions().isBatched ) {
+				variables.coverageReporter.endCoverageReport();
+			}
 		}
 
 		return this;
@@ -227,6 +236,12 @@ component accessors="true" {
 		}
 		if ( !structKeyExists( opts, "isBatched" ) || isNull( opts.isBatched ) ) {
 			opts.isBatched = false;
+		}
+		if ( !structKeyExists( opts, "batchId" ) || isNull( opts.batchId ) ) {
+			opts.batchId = "";
+		}
+		if ( !structKeyExists( opts, "cleanAfter" ) || isNull( opts.cleanAfter ) ) {
+			opts.cleanAfter = false;
 		}
 
 		// If no path provided to capture
@@ -403,10 +418,20 @@ component accessors="true" {
 	}
 
 	/**
-	 * Acquire a CoverageGenerator component which does the hard work.
+	 * Build the CoverageReporter which merges the batches of a batched run. Without a batchId it merges and saves nothing.
+	 *
+	 * Its data goes to the temp directory, in a folder per pathToCapture and batchId: it has to outlive the request, and
+	 * the code browser deletes its output folder. The batchId can come from a URL, so only its hash is part of the path.
 	 */
 	private component function loadCoverageReporter(){
-		return new CoverageReporter( { outputDir : getCoverageOptions().browser.outputDir } );
+		var opts    = getCoverageOptions();
+		var dataDir = getTempDirectory() & "/testbox-coverage/" & hash( opts.pathToCapture & "|" & opts.batchId ) & "/";
+
+		return new CoverageReporter( {
+			outputDir  : normalizeSlashes( dataDir ),
+			isBatched  : opts.isBatched && len( opts.batchId ) > 0,
+			cleanAfter : opts.cleanAfter
+		} );
 	}
 
 }

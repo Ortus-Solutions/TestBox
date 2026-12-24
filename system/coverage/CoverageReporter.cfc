@@ -42,12 +42,27 @@ component accessors="true" {
 	}
 
 	/**
-	 * Finish collecting coverage stats.
+	 * Finish collecting coverage stats: after the last batch ({@code cleanAfter}), delete the saved data of the run.
+	 * The folder of the data goes too when nothing else is in it.
 	 */
 	public function endCoverageReport(){
-		/**
-		 * Currently does nothing...
-		 */
+		if ( !isLastBatch() ) {
+			return;
+		}
+
+		beginCoverageReport();
+
+		var outputDir = getReportOptions().outputDir;
+		if ( len( outputDir ) && directoryExists( outputDir ) && !arrayLen( directoryList( outputDir ) ) ) {
+			directoryDelete( outputDir );
+		}
+	}
+
+	/**
+	 * Whether this is the last batch of a batched run, whose data is deleted rather than saved
+	 */
+	private boolean function isLastBatch(){
+		return getReportOptions().isBatched && getReportOptions().cleanAfter;
 	}
 
 	/**
@@ -74,71 +89,118 @@ component accessors="true" {
 	 * @return an aggregated, FULL report of all test coverage data accumulated to this point.
 	 */
 	private function aggregateCoverageData( required any coverageQuery ){
-		var totalCoverage = queryNew(
-			"filePath,relativeFilePath,filePathHash,numLines,numCoveredLines,numExecutableLines,percCoverage,lineData,compileError",
-			"varchar,varchar,varchar,integer,integer,integer,decimal,object,varchar"
-		);
-		if ( fileExists( getCoverageReportFile() ) ) {
-			var currentCoverage  = arguments.coverageQuery;
-			var previousCoverage = readCoverageFromReportFile();
-
-			currentCoverage.each( function( row ){
-				var filepath    = row[ "relativeFilePath" ];
-				var oldRowIndex = getRowIndexWithFile( previousCoverage, filepath );
-				if ( oldRowIndex > 0 ) {
-					var amended           = queryGetRow( previousCoverage, oldRowIndex );
-					// UPDATE LINE DATA
-					amended[ "lineData" ] = amended[ "lineData" ].map( function( line, lineCoveredValue ){
-						// if it's covered in the latest coverage check, use that value. Otherwise use value from file.
-						if ( structKeyExists( row[ "lineData" ], line ) && row[ "lineData" ][ line ] > 0 ) {
-							return row[ "lineData" ][ line ];
-						}
-						return lineCoveredValue;
-					} );
-					// SUM
-					amended[ "numCoveredLines" ] = amended[ "lineData" ].reduce( function( coveredCount, line, covered ){
-						if ( covered > 0 ) {
-							coveredCount++;
-						}
-						return coveredCount;
-					}, 0 );
-					// NEW CALC:
-					if ( amended[ "numExecutableLines" ] > 0 ) {
-						amended[ "percCoverage" ] = amended[ "numCoveredLines" ] / amended[ "numExecutableLines" ];
-					} else {
-						amended[ "percCoverage" ] = 1;
-					}
-					// Keep the compile-error flag when coverage runs are batched.
-					amended[ "compileError" ] = structKeyExists( row, "compileError" ) ? row[ "compileError" ] : "";
-					// Because Lucee rots. See LDEV-4269.
-					queryAddRow( totalCoverage, 1 );
-					amended.each( function( key, value ){
-						totalCoverage[ key ][ totalCoverage.recordCount ] = value;
-					} );
-				} else {
-					// Because Lucee rots. See LDEV-4269.
-					queryAddRow( totalCoverage, 1 );
-					row.each( function( key, value ){
-						totalCoverage[ key ][ totalCoverage.recordCount ] = value;
-					} );
-				}
-			} );
-
-			/**
-			 * After combining the previous coverage report with the current coverage query data,
-			 * we save it as JSON to aggregate with the next test run.
-			 */
-			writeJSONReport( totalCoverage );
-		} else {
+		if ( !fileExists( getCoverageReportFile() ) ) {
 			/**
 			 * If no previous coverage data exists, we simply export the current coverage query to a struct
 			 * and save as json for future test runs to consume.
 			 */
 			writeJSONReport( arguments.coverageQuery );
+			return arguments.coverageQuery;
 		}
 
-		// Return a new query without modifying the old
-		return totalCoverage.recordCount ? totalCoverage : arguments.coverageQuery;
+		var totalCoverage = queryNew(
+			"filePath,relativeFilePath,filePathHash,numLines,numCoveredLines,numExecutableLines,percCoverage,lineData,compileError",
+			"varchar,varchar,varchar,integer,integer,integer,decimal,object,varchar"
+		);
+		var previousCoverage = readCoverageFromReportFile();
+		var previousRows     = {};
+		for ( var i = 1; i <= previousCoverage.recordCount; i++ ) {
+			previousRows[ previousCoverage.relativeFilePath[ i ] ] = i;
+		}
+
+		var currentFiles = {};
+		for ( var row in arguments.coverageQuery ) {
+			currentFiles[ row.relativeFilePath ] = true;
+			if ( structKeyExists( previousRows, row.relativeFilePath ) ) {
+				mergeRow( queryGetRow( previousCoverage, previousRows[ row.relativeFilePath ] ), row );
+			}
+			addRow( totalCoverage, row );
+		}
+
+		// The files this batch did not measure (another whitelist, for example), unless they are gone since
+		for ( var previousRow in previousCoverage ) {
+			if (
+				!structKeyExists( currentFiles, previousRow.relativeFilePath ) && fileExists(
+					previousRow.filePath
+				)
+			) {
+				addRow( totalCoverage, previousRow );
+			}
+		}
+
+		/**
+		 * After combining the previous coverage report with the current coverage query data,
+		 * we save it as JSON to aggregate with the next test run.
+		 */
+		writeJSONReport( totalCoverage );
+
+		return totalCoverage;
+	}
+
+	/**
+	 * Add the lines of an earlier batch to the row of the current one, and count them again
+	 *
+	 * @previous The row of the file in the earlier batches
+	 * @current  The row of the file in the current batch, which is changed
+	 */
+	private void function mergeRow( required struct previous, required struct current ){
+		var lineData = mergeLineData( arguments.previous.lineData, arguments.current.lineData );
+
+		arguments.current.lineData        = lineData;
+		arguments.current.numCoveredLines = 0;
+		for ( var line in lineData ) {
+			if ( lineData[ line ] > 0 ) {
+				arguments.current.numCoveredLines++;
+			}
+		}
+		// Without any line data, the provider's count of the lines it could not measure stands
+		if ( structCount( lineData ) ) {
+			arguments.current.numExecutableLines = structCount( lineData );
+		}
+
+		if ( len( arguments.current.compileError ?: "" ) ) {
+			arguments.current.percCoverage = 0;
+		} else if ( arguments.current.numExecutableLines > 0 ) {
+			arguments.current.percCoverage = arguments.current.numCoveredLines / arguments.current.numExecutableLines;
+		} else {
+			arguments.current.percCoverage = 1;
+		}
+	}
+
+	/**
+	 * The lines of both batches in line order, each with the sum of its hits
+	 */
+	private struct function mergeLineData( required any previous, required any current ){
+		var hits = {};
+		for ( var lineData in [ arguments.previous, arguments.current ] ) {
+			for ( var line in lineData ) {
+				var lineNumber = val( line );
+				// Not the elvis operator: Adobe takes a 0 for empty
+				if ( !structKeyExists( hits, lineNumber ) ) {
+					hits[ lineNumber ] = 0;
+				}
+				hits[ lineNumber ] += val( lineData[ line ] );
+			}
+		}
+
+		var lineNumbers = structKeyArray( hits );
+		arraySort( lineNumbers, "numeric" );
+
+		var merged = structNew( "ordered" );
+		for ( var lineNumber in lineNumbers ) {
+			merged[ lineNumber ] = hits[ lineNumber ];
+		}
+		return merged;
+	}
+
+	/**
+	 * Add a row cell by cell. Because Lucee rots. See LDEV-4269.
+	 */
+	private void function addRow( required query coverage, required struct row ){
+		queryAddRow( arguments.coverage, 1 );
+		for ( var column in arguments.row ) {
+			arguments.coverage[ column ][ arguments.coverage.recordCount ] = arguments.row[ column ];
+		}
 	}
 
 	/**
@@ -151,25 +213,15 @@ component accessors="true" {
 	}
 
 	private void function writeJSONReport( required Query coverageQuery ){
-		fileWrite( getCoverageReportFile(), serializeJSON( arguments.coverageQuery, false, false ) );
-	}
-
-	/**
-	 * Determine whether the provided filepath/filename is in the query.
-	 *
-	 * @return the row index
-	 */
-	private numeric function getRowIndexWithFile( required query coverage, required string filepath ){
-		var index = 0;
-		var i     = 1;
-		for ( var row in arguments.coverage ) {
-			if ( row[ "relativeFilePath" ] == arguments.filepath ) {
-				index = i;
-				break;
-			}
-			i++;
+		// The last batch is not saved: were its reports to fail, a retry would otherwise add its hits twice
+		if ( isLastBatch() ) {
+			return;
 		}
-		return index;
+		// The folder does not exist on a first run. One argument only: Adobe 2023 takes no more.
+		if ( len( getReportOptions().outputDir ) && !directoryExists( getReportOptions().outputDir ) ) {
+			directoryCreate( getReportOptions().outputDir );
+		}
+		fileWrite( getCoverageReportFile(), serializeJSON( arguments.coverageQuery, false, false ) );
 	}
 
 	/**
@@ -183,6 +235,9 @@ component accessors="true" {
 		}
 		if ( !structKeyExists( opts, "isBatched" ) || isNull( opts.isBatched ) ) {
 			opts.isBatched = false;
+		}
+		if ( !structKeyExists( opts, "cleanAfter" ) || isNull( opts.cleanAfter ) ) {
+			opts.cleanAfter = false;
 		}
 		return opts;
 	}
