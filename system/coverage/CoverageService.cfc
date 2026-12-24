@@ -281,7 +281,7 @@ component accessors="true" {
 	private function processSonarQube( required query qryCoverageData, required struct opts ){
 		if ( len( opts.sonarQube.XMLOutputPath ) ) {
 			// Create XML generator
-			var sonarQube = new sonarqube.SonarQube();
+			var sonarQube = new sonarQube.SonarQube();
 			// Prettify output
 			sonarQube.setFormatXML( true );
 

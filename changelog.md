@@ -9,6 +9,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- The SonarQube, Cobertura and LCOV coverage files can be written on Adobe ColdFusion 2023. The writers passed `directoryCreate()` more arguments than it takes there, and the SonarQube writer was not found on case sensitive file systems.
+
 ## [7.3.1] - 2026-12-23
 
 ## [7.3.1] - 2026-12-23
