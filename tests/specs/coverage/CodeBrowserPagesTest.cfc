@@ -4,10 +4,6 @@
 component extends="testbox.system.BaseSpec" {
 
 	function run(){
-		if ( !structKeyExists( server, "boxlang" ) && !structKeyExists( server, "lucee" ) ) {
-			return;
-		}
-
 		describe( "Coverage browser pages", function(){
 			it( "show the source of their own file when many pages are generated", function(){
 				var out   = getTempDirectory() & "tb-cov-#createUUID()#/";
@@ -37,7 +33,8 @@ component extends="testbox.system.BaseSpec" {
 				}
 				var stats = {
 					"numFiles"             : count,
-					"percTotalCoverage"    : 1,
+					// Low on purpose, while every file is fully covered: the index and the pages have different tones
+					"percTotalCoverage"    : 0.1,
 					"totalCoveredLines"    : count,
 					"totalExecutableLines" : count
 				};
@@ -53,6 +50,10 @@ component extends="testbox.system.BaseSpec" {
 						var page = fileRead( out & "File#i#.cfc.html" );
 						expect( page ).toInclude( "marker#i# = #i#", "File#i#.cfc shows its own source" );
 						expect( page ).toInclude( "File#i#.cfc" );
+						expect( page ).toInclude(
+							"cv-hero cv-good",
+							"File#i#.cfc has its own tone, not the index one"
+						);
 					}
 				} finally {
 					directoryDelete( out, true );
