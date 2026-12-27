@@ -99,8 +99,8 @@ component accessors="true" {
 		}
 
 		var totalCoverage = queryNew(
-			"filePath,relativeFilePath,filePathHash,numLines,numCoveredLines,numExecutableLines,percCoverage,lineData,compileError",
-			"varchar,varchar,varchar,integer,integer,integer,decimal,object,varchar"
+			"filePath,relativeFilePath,filePathHash,numLines,numCoveredLines,numExecutableLines,percCoverage,lineData,compileError,numBranches,numCoveredBranches,branchData",
+			"varchar,varchar,varchar,integer,integer,integer,decimal,object,varchar,integer,integer,object"
 		);
 		var previousCoverage = readCoverageFromReportFile();
 		var previousRows     = {};
@@ -138,7 +138,7 @@ component accessors="true" {
 	}
 
 	/**
-	 * Add the lines of an earlier batch to the row of the current one, and count them again
+	 * Add the lines and branches of an earlier batch to the row of the current one, and count them again
 	 *
 	 * @previous The row of the file in the earlier batches
 	 * @current  The row of the file in the current batch, which is changed
@@ -164,6 +164,15 @@ component accessors="true" {
 			arguments.current.percCoverage = arguments.current.numCoveredLines / arguments.current.numExecutableLines;
 		} else {
 			arguments.current.percCoverage = 1;
+		}
+
+		var branchData                       = mergeBranchData( branchDataOf( arguments.previous ), branchDataOf( arguments.current ) );
+		arguments.current.branchData         = branchData;
+		arguments.current.numBranches        = 0;
+		arguments.current.numCoveredBranches = 0;
+		for ( var branchLine in branchData ) {
+			arguments.current.numBranches += branchData[ branchLine ].total;
+			arguments.current.numCoveredBranches += branchData[ branchLine ].covered;
 		}
 	}
 
@@ -194,9 +203,73 @@ component accessors="true" {
 	}
 
 	/**
+	 * The branch data of a row, an empty struct when it has none
+	 */
+	private struct function branchDataOf( required struct row ){
+		return structKeyExists( arguments.row, "branchData" ) && isStruct( arguments.row.branchData ) ? arguments.row.branchData : {};
+	}
+
+	/**
+	 * The branches of two batches of one file, by line: the decisions of the latest batch, each arm with the sum of its hits, as
+	 * for the lines. A line only the earlier batch had is kept.
+	 */
+	private struct function mergeBranchData( required struct previous, required struct current ){
+		var result = duplicate( arguments.current );
+		for ( var line in arguments.previous ) {
+			var before = arguments.previous[ line ];
+			if ( !structKeyExists( result, line ) ) {
+				result[ line ] = before;
+				continue;
+			}
+			var entry  = result[ line ];
+			// The arrays are assigned back: Adobe passes them to functions by value
+			entry.arms = sumHits( before.arms, entry.arms );
+			for ( var d = 1; d <= min( arrayLen( before.decisions ), arrayLen( entry.decisions ) ); d++ ) {
+				var decision  = entry.decisions[ d ];
+				decision.arms = sumHits( before.decisions[ d ].arms, decision.arms );
+				// -1 is a provider that cannot tell
+				if ( before.decisions[ d ].reached > 0 ) {
+					decision.reached = max( decision.reached, 0 ) + before.decisions[ d ].reached;
+				}
+				decision.spans       = sumHits( before.decisions[ d ].spans ?: [], decision.spans ?: [] );
+				entry.decisions[ d ] = decision;
+			}
+			entry.covered = 0;
+			for ( var arm in entry.arms ) {
+				if ( arm.hits > 0 ) {
+					entry.covered++;
+				}
+			}
+		}
+		return result;
+	}
+
+	/**
+	 * The arms (or spans) of the latest batch, each with the earlier hits added
+	 */
+	private array function sumHits( required array previous, required array current ){
+		var result = duplicate( arguments.current );
+		for ( var i = 1; i <= min( arrayLen( arguments.previous ), arrayLen( result ) ); i++ ) {
+			result[ i ].hits += arguments.previous[ i ].hits;
+		}
+		return result;
+	}
+
+	/**
 	 * Add a row cell by cell. Because Lucee rots. See LDEV-4269.
 	 */
 	private void function addRow( required query coverage, required struct row ){
+		// A provider of its own may not report branches: its cells would be empty strings, which are not branch data
+		if ( listFindNoCase( arguments.coverage.columnList, "branchData" ) ) {
+			if ( !structKeyExists( arguments.row, "branchData" ) || !isStruct( arguments.row.branchData ) ) {
+				arguments.row.branchData = {};
+			}
+			for ( var countColumn in [ "numBranches", "numCoveredBranches" ] ) {
+				if ( !structKeyExists( arguments.row, countColumn ) || !isNumeric( arguments.row[ countColumn ] ) ) {
+					arguments.row[ countColumn ] = 0;
+				}
+			}
+		}
 		queryAddRow( arguments.coverage, 1 );
 		for ( var column in arguments.row ) {
 			arguments.coverage[ column ][ arguments.coverage.recordCount ] = arguments.row[ column ];

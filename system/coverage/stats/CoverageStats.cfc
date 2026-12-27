@@ -23,17 +23,25 @@ component accessors=true {
 			percTotalCoverage     : 0,
 			totalExecutableLines  : 0,
 			totalCoveredLines     : 0,
+			// Branch figures, filled in when the coverage provider can tell which branches ran
+			hasBranchCoverage     : false,
+			totalBranches         : 0,
+			totalCoveredBranches  : 0,
+			percBranchCoverage    : 0,
 			qryFilesWorstCoverage : "",
 			qryFilesBestCoverage  : ""
 		};
 
+		var hasBranchColumns = listFindNoCase( qryCoverageData.columnList, "numBranches" ) > 0;
+		var branchColumns    = hasBranchColumns ? ", numBranches, numCoveredBranches" : "";
+
 		// A provider of its own may not report compile errors
 		var errorColumn = listFindNoCase( qryCoverageData.columnList, "compileError" ) ? "compileError" : "'' AS compileError";
 
-		// Remove the lineData column so it doesn't confuse the QofQ engine.
+		// Remove the lineData and branchData columns so they don't confuse the QofQ engine.
 		var qryData = queryExecute(
 			"
-			SELECT filePath, relativeFilePath, filePathHash, numLines, numCoveredLines, numExecutableLines, percCoverage, #errorColumn#
+			SELECT filePath, relativeFilePath, filePathHash, numLines, numCoveredLines, numExecutableLines, percCoverage, #errorColumn##branchColumns#
 			FROM qryCoverageData
 			",
 			{},
@@ -54,6 +62,17 @@ component accessors=true {
 		if ( qryPerc.recordCount ) {
 			stats.totalExecutableLines += val( qryPerc.sumExecutableLines );
 			stats.totalCoveredLines += val( qryPerc.sumCoveredLines );
+		}
+
+		if ( hasBranchColumns ) {
+			for ( var row in qryData ) {
+				stats.totalBranches += val( row.numBranches );
+				stats.totalCoveredBranches += val( row.numCoveredBranches );
+			}
+			stats.hasBranchCoverage = stats.totalBranches > 0;
+			if ( stats.hasBranchCoverage ) {
+				stats.percBranchCoverage = stats.totalCoveredBranches / stats.totalBranches;
+			}
 		}
 
 		// Avoid divide-by-zero errors on the % calculation

@@ -13,6 +13,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - The new coverage option `generator` is the class path of the `CoverageGenerator` to use, instead of the one TestBox detects. It lets a project plug in its own coverage provider, which is built with the coverage options. The reports name what measured the run through the provider's `getProviderName()`.
 - A coverage provider for Lucee that reads the [lucee-coverage](https://github.com/xdecock/lucee-coverage) line recorder (`CoverageGeneratorLuceeCoverage`), loaded as a `-javaagent` or as an OSGi bundle, an alternative to FusionReactor. It needs lucee-coverage 2.0.0 or later. It is detected on Lucee when the recorder is loaded and FusionReactor is not, or selected with the `generator` option.
+- Branch coverage. A coverage provider can now say which branch of every `if`/`else if`/`else`, `switch`, loop and `catch` ran, through the new `supportsBranchCoverage()` and `getBranchDecisions()` hooks of `CoverageGenerator`. The coverage query gets the `numBranches`, `numCoveredBranches` and `branchData` columns, and the stats get `hasBranchCoverage`, `totalBranches`, `totalCoveredBranches` and `percBranchCoverage`. Providers without the hooks keep reporting line coverage only.
+- With `isBatched`, the branch figures are merged across batches too.
 
 ### Fixed
 
