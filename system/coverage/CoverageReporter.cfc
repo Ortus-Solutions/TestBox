@@ -21,6 +21,7 @@ component accessors="true" {
 	public component function init( struct reportOptions = {} ){
 		setReportOptions( setDefaultOptions( arguments.reportOptions ) );
 		setCoverageReportFile( getReportOptions().outputDir & "coverageReport.json" );
+		variables.analysisFile = getReportOptions().outputDir & "coverageAnalysis.json";
 		return this;
 	}
 
@@ -38,6 +39,9 @@ component accessors="true" {
 		 */
 		if ( fileExists( getCoverageReportFile() ) ) {
 			fileDelete( getCoverageReportFile() );
+		}
+		if ( fileExists( variables.analysisFile ) ) {
+			fileDelete( variables.analysisFile );
 		}
 	}
 
@@ -68,14 +72,23 @@ component accessors="true" {
 	/**
 	 * Begin processing coverage data IF batching enabled.
 	 *
+	 *                ({@code partial}), by file path. When batching, both are replaced with those of all the batches so far.
+	 *
 	 * @coverageQuery The result from CoverageGenerator's generateData() method.
+	 * @analysis      What the provider could not measure ({@code notMeasured}) and the lines where only some statements ran
 	 *
 	 * @return an aggregated, FULL report of all test coverage data accumulated to this point.
 	 */
-	public any function processCoverageReport( required any coverageQuery ){
-		return !getReportOptions().isBatched
-		 ? arguments.coverageQuery
-		 : aggregateCoverageData( arguments.coverageQuery );
+	public any function processCoverageReport( required any coverageQuery, struct analysis = {} ){
+		if ( !getReportOptions().isBatched ) {
+			return arguments.coverageQuery;
+		}
+		// The previous lines are read before the report file is rewritten
+		aggregateAnalysis( arguments.coverageQuery, arguments.analysis );
+		var totalCoverage = aggregateCoverageData( arguments.coverageQuery );
+		// Written after the report, which creates the folder
+		writeAnalysis( arguments.analysis );
+		return totalCoverage;
 	}
 
 	/**
@@ -253,6 +266,141 @@ component accessors="true" {
 			result[ i ].hits += arguments.previous[ i ].hits;
 		}
 		return result;
+	}
+
+	/**
+	 * Add what this batch could not measure, and its partly run lines, to those of the batches before. A line stays partial only when every batch that ran it says some of its statements did not.
+	 */
+	private void function aggregateAnalysis( required any coverageQuery, required struct analysis ){
+		var notMeasured = duplicate( arguments.analysis.notMeasured ?: {} );
+		var partial     = duplicate( arguments.analysis.partial ?: {} );
+
+		if ( fileExists( variables.analysisFile ) && fileExists( getCoverageReportFile() ) ) {
+			var saved         = deserializeJSON( fileRead( variables.analysisFile ) );
+			var previousLines = linesByPath( readCoverageFromReportFile() );
+			var currentLines  = linesByPath( arguments.coverageQuery );
+
+			for ( var path in saved.notMeasured ) {
+				var entries = structKeyExists( notMeasured, path ) ? notMeasured[ path ] : [];
+				var known   = {};
+				for ( var entry in entries ) {
+					known[ entry.line & "|" & entry.reason ] = true;
+				}
+				for ( var entry in saved.notMeasured[ path ] ) {
+					// What an earlier batch said of a whole file no longer holds once this one looked at the file again
+					if ( structKeyExists( currentLines, path ) && listFindNoCase( wholeFileReasons(), entry.reason ) ) {
+						continue;
+					}
+					if ( !structKeyExists( known, entry.line & "|" & entry.reason ) ) {
+						arrayAppend( entries, entry );
+					}
+				}
+				if ( arrayLen( entries ) ) {
+					notMeasured[ path ] = entries;
+				}
+			}
+
+			var paths = {};
+			structAppend( paths, saved.partial );
+			structAppend( paths, partial );
+			for ( var path in paths ) {
+				var merged = mergePartialLines(
+					saved.partial[ path ] ?: [],
+					previousLines[ path ] ?: {},
+					partial[ path ] ?: [],
+					currentLines[ path ] ?: {}
+				);
+				if ( arrayLen( merged ) ) {
+					partial[ path ] = merged;
+				} else {
+					structDelete( partial, path );
+				}
+			}
+		}
+		arguments.analysis[ "notMeasured" ] = notMeasured;
+		arguments.analysis[ "partial" ]     = partial;
+	}
+
+	private array function mergePartialLines(
+		required array previous,
+		required struct previousHits,
+		required array current,
+		required struct currentHits
+	){
+		var before = {};
+		for ( var entry in arguments.previous ) {
+			before[ entry.line ] = entry;
+		}
+		var after = {};
+		for ( var entry in arguments.current ) {
+			after[ entry.line ] = entry;
+		}
+		var lines = {};
+		structAppend( lines, before );
+		structAppend( lines, after );
+
+		var result      = [];
+		var lineNumbers = structKeyArray( lines );
+		arraySort( lineNumbers, "numeric" );
+		for ( var line in lineNumbers ) {
+			// A batch that ran the line and has no entry for it ran all of it
+			var ranWholeBefore = !structKeyExists( before, line ) && structKeyExists(
+				arguments.previousHits,
+				line
+			) && val( arguments.previousHits[ line ] ) > 0;
+			var ranWholeNow = !structKeyExists( after, line ) && structKeyExists( arguments.currentHits, line ) && val(
+				arguments.currentHits[ line ]
+			) > 0;
+			if ( ranWholeBefore || ranWholeNow ) {
+				continue;
+			}
+			var best = duplicate( structKeyExists( after, line ) ? after[ line ] : before[ line ] );
+			if ( structKeyExists( before, line ) && before[ line ].notRun < best.notRun ) {
+				best = duplicate( before[ line ] );
+			}
+			// Which statements ran is not known: two batches can each have run a part of the line, not the same one
+			if ( structKeyExists( before, line ) && structKeyExists( after, line ) ) {
+				best.acrossBatches = true;
+			}
+			arrayAppend( result, best );
+		}
+		return result;
+	}
+
+	private struct function linesByPath( required any coverage ){
+		var result = {};
+		for ( var row in arguments.coverage ) {
+			// Plain string keys: the lines of a new capture are Java integers, those read back from the report are not
+			var lines = {};
+			for ( var line in row.lineData ) {
+				lines[ toString( line ) ] = row.lineData[ line ];
+			}
+			result[ row.filePath ] = lines;
+		}
+		return result;
+	}
+
+	/**
+	 * Keep the analysis of the batches so far next to the report. The last batch is not saved, as for the report.
+	 */
+	private void function writeAnalysis( required struct analysis ){
+		if ( isLastBatch() ) {
+			return;
+		}
+		fileWrite(
+			variables.analysisFile,
+			serializeJSON( {
+				"notMeasured" : arguments.analysis.notMeasured,
+				"partial"     : arguments.analysis.partial
+			} )
+		);
+	}
+
+	/**
+	 * The reasons that are about a whole file rather than one of its lines
+	 */
+	private string function wholeFileReasons(){
+		return "not-instrumented,compile-error,stale-source,page-unavailable,analysis-refused,analysis-failed";
 	}
 
 	/**

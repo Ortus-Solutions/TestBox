@@ -160,6 +160,40 @@ component extends="testbox.system.BaseSpec" {
 					}
 				} );
 
+				it( "processCoverageReport - forgets that a file was left out once a later batch measures it", function(){
+					var model = batchedReporter();
+					var first = {
+						notMeasured : { "/src/Calc.cfc" : [ { line : 1, reason : "not-instrumented" } ] },
+						partial     : {}
+					};
+					var second = { notMeasured : {}, partial : {} };
+
+					model.processCoverageReport( getBranchCoverage( thenHits = 0, elseHits = 0 ), first );
+					model.processCoverageReport( getBranchCoverage( thenHits = 1, elseHits = 0 ), second );
+
+					expect( second.notMeasured ).notToHaveKey( "/src/Calc.cfc" );
+				} );
+
+				it( "processCoverageReport - says when a partly run line was put together from two batches", function(){
+					var model = batchedReporter();
+					var entry = { line : 3, statements : 2, notRun : 1 };
+					var last  = {
+						notMeasured : {},
+						partial     : { "/src/Calc.cfc" : [ duplicate( entry ) ] }
+					};
+
+					model.processCoverageReport(
+						getBranchCoverage( thenHits = 1, elseHits = 0 ),
+						{
+							notMeasured : {},
+							partial     : { "/src/Calc.cfc" : [ duplicate( entry ) ] }
+						}
+					);
+					model.processCoverageReport( getBranchCoverage( thenHits = 0, elseHits = 1 ), last );
+
+					expect( last.partial[ "/src/Calc.cfc" ][ 1 ].acrossBatches ).toBeTrue();
+				} );
+
 				it( "processCoverageReport - keeps a line that ran in either batch", function(){
 					var model                                    = batchedReporter();
 					var first                                    = getBranchCoverage( thenHits = 1, elseHits = 0 );
@@ -174,6 +208,28 @@ component extends="testbox.system.BaseSpec" {
 					expect( merged.numCoveredLines[ 1 ] ).toBe( 2 );
 				} );
 
+				it( "processCoverageReport - keeps what every batch could not measure and ran only in part", function(){
+					var model = batchedReporter();
+					var path  = "/src/Calc.cfc";
+					var first = {
+						notMeasured : { "/src/Old.cfc" : [ { line : 1, reason : "stale-source" } ] },
+						partial     : {
+							"/src/Calc.cfc" : [
+								{ line : 3, statements : 2, notRun : 1 },
+								{ line : 4, statements : 2, notRun : 1 }
+							]
+						}
+					};
+					var second = { notMeasured : {}, partial : {} };
+
+					model.processCoverageReport( getBranchCoverage( thenHits = 1, elseHits = 0 ), first );
+					// The second batch runs the whole of line 3 and does not run line 4
+					model.processCoverageReport( getBranchCoverage( thenHits = 1, elseHits = 0 ), second );
+
+					expect( second.notMeasured ).toHaveKey( "/src/Old.cfc" );
+					expect( second.partial[ path ] ).toHaveLength( 1 );
+					expect( second.partial[ path ][ 1 ].line ).toBe( 4 );
+				} );
 			} );
 		} );
 	}
