@@ -301,6 +301,105 @@ component extends="testbox.system.BaseSpec" {
 
 			} );
 
+			it( "shows no percentage for a file with no figures, and leaves it out of the counts", function(){
+				var browser = new system.coverage.browser.CodeBrowser( { good : 85, bad : 50 } );
+				var data    = queryNew(
+					"filePath,relativeFilePath,filePathHash,numLines,numCoveredLines,numExecutableLines,percCoverage,compileError",
+					"varchar,varchar,varchar,integer,integer,integer,double,varchar"
+				);
+				for ( var name in [ "Changed.cfc", "Tested.cfc" ] ) {
+					var changed = name == "Changed.cfc";
+					queryAddRow( data );
+					querySetCell( data, "filePath", "/src/" & name );
+					querySetCell( data, "relativeFilePath", "/" & name );
+					querySetCell( data, "filePathHash", name );
+					querySetCell( data, "numLines", 4 );
+					querySetCell( data, "numCoveredLines", changed ? 0 : 1 );
+					querySetCell( data, "numExecutableLines", changed ? 0 : 2 );
+					querySetCell( data, "percCoverage", changed ? 1 : 0.5 );
+					querySetCell( data, "compileError", "" );
+				}
+				var unmeasured = { "/src/Changed.cfc" : true };
+				prepareMock( browser ).$property(
+					propertyName  = "analysis",
+					propertyScope = "variables",
+					mock          = { unmeasured : unmeasured }
+				);
+
+				var counts = browser.toneCounts( data );
+				expect( counts.good + counts.mid + counts.bad ).toBe( 1 );
+				var files = browser.groupByFolder( data )[ 1 ].files;
+				expect( files[ 2 ].name ).toBe( "Changed.cfc" );
+				expect( files[ 2 ].measured ).toBeFalse();
+
+				var stats = new system.coverage.stats.CoverageStats().generateStats( data, unmeasured );
+				expect( valueList( stats.qryFilesBestCoverage.relativeFilePath ) ).toBe( "/Tested.cfc" );
+				expect( stats.numFiles ).toBe( 2 );
+			} );
+
+			it( "renders the pages of a file with no figures without a percentage", function(){
+				var folder = replace( getTempDirectory(), "\", "/", "all" ) & "/" & createUUID() & "/";
+				directoryCreate( folder );
+				var source = folder & "Changed.cfc";
+				fileWrite( source, "component {}" );
+				var data = queryNew(
+					"filePath,relativeFilePath,filePathHash,numLines,numCoveredLines,numExecutableLines,percCoverage,lineData,compileError",
+					"varchar,varchar,varchar,integer,integer,integer,double,object,varchar"
+				);
+				queryAddRow( data );
+				querySetCell( data, "filePath", source );
+				querySetCell( data, "relativeFilePath", "/Changed.cfc" );
+				querySetCell( data, "filePathHash", "a" );
+				querySetCell( data, "numLines", 1 );
+				querySetCell( data, "numCoveredLines", 0 );
+				querySetCell( data, "numExecutableLines", 0 );
+				querySetCell( data, "percCoverage", 1 );
+				querySetCell( data, "compileError", "" );
+				data[ "lineData" ][ 1 ] = {};
+
+				var notMeasured       = {};
+				notMeasured[ source ] = [ { line : 1, reason : "stale-source" } ];
+				var unmeasured        = {};
+				unmeasured[ source ]  = true;
+
+				new system.coverage.browser.CodeBrowser( { good : 85, bad : 50 } ).generateBrowser(
+					data,
+					new system.coverage.stats.CoverageStats().generateStats( data, unmeasured ),
+					folder & "report",
+					{ notMeasured : notMeasured, unmeasured : unmeasured }
+				);
+
+				var index = fileRead( folder & "report/index.html" );
+				var page  = fileRead( folder & "report/Changed.cfc.html" );
+				expect( index ).toInclude( "1 not measured" );
+				expect( index ).notToInclude( "100.0%" );
+				expect( page ).toInclude( "Not measured" );
+				expect( page ).notToInclude( "100.0%" );
+
+				directoryDelete( folder, true );
+			} );
+
+			it( "explains every reason the analysis can give", function(){
+				var browser = new system.coverage.browser.CodeBrowser( { good : 85, bad : 50 } );
+				for (
+					var reason in [
+						"not-probed",
+						"expression-too-long",
+						"recorder-blocked"
+					]
+				) {
+					expect( browser.notMeasuredReason( reason ) ).notToBe( reason );
+				}
+				expect(
+					browser.notMeasuredText( [
+						{
+							line   : 1,
+							reason : "not-instrumented",
+							text   : "compiled early"
+						}
+					] )
+				).toBe( "compiled early" );
+			} );
 		} );
 	}
 

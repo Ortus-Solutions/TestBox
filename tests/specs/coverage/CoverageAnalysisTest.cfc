@@ -255,6 +255,224 @@ component extends="testbox.system.BaseSpec" {
 			);
 		} );
 
+		describe( "The coverage browser tells what it was given", function(){
+			beforeEach( function(){
+				variables.browser = new system.coverage.browser.CodeBrowser( { "good" : 85, "bad" : 50 } );
+			} );
+
+			it( "describes the analysis in one line", function(){
+				var line = browser.analysisLine( {
+					provider          : "lucee-coverage",
+					analysis          : "java",
+					lucee             : "8.0.0.310",
+					version           : "1.2.3",
+					expressions       : true,
+					expressionsReason : "",
+					limits            : []
+				} );
+
+				expect( line ).toBe( "Branch analysis: java, Lucee 8.0.0.310, lucee-coverage 1.2.3" );
+			} );
+
+			it( "says why only statement branches are counted, and the limits that apply", function(){
+				var line = browser.analysisLine( {
+					analysis          : "java",
+					expressions       : false,
+					expressionsReason : "agent-not-started-with-expressions",
+					limits            : [ "ternary-spans" ]
+				} );
+
+				expect( line ).toInclude( "Statement branches only: the agent was not started with =expressions" );
+				expect( line ).toInclude( "Limits: ternary-spans" );
+			} );
+
+			it( "says that only lines are counted when the analysis is not there", function(){
+				var line = browser.analysisLine( {
+					branches          : false,
+					expressions       : false,
+					expressionsReason : "analysis-not-mapped"
+				} );
+
+				expect( line ).toInclude( "Line coverage only" );
+				expect( line ).toInclude( "map /luceecoverage" );
+			} );
+
+			it( "says nothing when the provider told nothing", function(){
+				expect( browser.analysisLine( {} ) ).toBe( "" );
+			} );
+
+			it( "says nothing about the counting when the provider states nothing", function(){
+				expect( browser.analysisNotes( {} ) ).toBeEmpty();
+				expect( browser.hasExactCounts( {} ) ).toBeTrue();
+			} );
+
+			it( "explains what the provider says about how it counts, and ignores a quirk it does not know", function(){
+				var notes = browser.analysisNotes( {
+					pseudoConstructorLogged : false,
+					recorder                : "blocked",
+					quirks                  : [ "static-blocks-unlogged", "a-future-word" ]
+				} );
+				expect( notes ).toHaveLength( 3 );
+				expect( notes[ 1 ] ).toInclude( "outside its functions" );
+				expect( notes[ 2 ] ).toInclude( "blocked" );
+				expect( notes[ 3 ] ).toInclude( "static block" );
+				expect( browser.analysisNotes( { pseudoConstructorLogged : true, recorder : "ok" } ) ).toBeEmpty();
+			} );
+
+			it( "knows when a provider's hit counts can be low", function(){
+				expect( browser.hasExactCounts( { exactCounts : false } ) ).toBeFalse();
+				expect( browser.hasExactCounts( { exactCounts : true } ) ).toBeTrue();
+			} );
+
+			it( "explains a reason in words and passes an unknown one through", function(){
+				expect( browser.notMeasuredReason( "jump-count-mismatch" ) ).toInclude( "other jumps" );
+				expect( browser.notMeasuredReason( "something-new" ) ).toBe( "something-new" );
+				expect( browser.notMeasuredReason( "stale-source" ) ).toInclude( "changed" );
+				expect( browser.notMeasuredReason( "page-unavailable" ) ).toInclude( "could not be read" );
+			} );
+
+			it( "words a whole file left out without a line number", function(){
+				var text = browser.notMeasuredText( [
+					{
+						line   : 1,
+						reason : "stale-source",
+						text   : browser.notMeasuredReason( "stale-source" )
+					},
+					{
+						line   : 7,
+						reason : "string-expression",
+						text   : browser.notMeasuredReason( "string-expression" )
+					}
+				] );
+
+				expect( text ).toStartWith( "the file changed" );
+				expect( text ).toInclude( "; line 7, an expression inside a string" );
+			} );
+
+			it(
+				title = "shows the analysis and what was left out on the index and on the page of the file",
+				body  = function(){
+					var out = getTempDirectory() & "tb-cov-#createUUID()#/";
+					var src = getTempDirectory() & "tb-cov-src-#createUUID()#/";
+					directoryCreate( src );
+					fileWrite( src & "Calc.cfc", "a" & chr( 10 ) & "b" & chr( 10 ) & "c" );
+					fileWrite( src & "Other.cfc", "a" );
+
+					var qry = queryNew(
+						"filePath,relativeFilePath,filePathHash,numLines,numCoveredLines,numExecutableLines,percCoverage,lineData,compileError",
+						"varchar,varchar,varchar,integer,integer,integer,double,object,varchar"
+					);
+					for ( var name in [ "Calc.cfc", "Other.cfc" ] ) {
+						addRow(
+							qry,
+							{
+								filePath           : src & name,
+								relativeFilePath   : "/" & name,
+								filePathHash       : name,
+								numLines           : 1,
+								numCoveredLines    : 1,
+								numExecutableLines : 1,
+								percCoverage       : 1,
+								lineData           : { "1" : 1 },
+								compileError       : ""
+							}
+						);
+					}
+					var stats = {
+						numFiles             : 2,
+						percTotalCoverage    : 1,
+						totalCoveredLines    : 2,
+						totalExecutableLines : 2
+					};
+					var notMeasured                 = {};
+					notMeasured[ src & "Calc.cfc" ] = [
+						{ line : 3, reason : "jump-count-mismatch" },
+						{ line : 2, reason : "string-expression" }
+					];
+					var partial                 = {};
+					partial[ src & "Calc.cfc" ] = [
+						{
+							line       : 1,
+							reason     : "statements-not-run",
+							statements : 2,
+							notRun     : 1
+						}
+					];
+
+					try {
+						browser.generateBrowser(
+							qry,
+							stats,
+							out,
+							{
+								info : {
+									analysis    : "java",
+									lucee       : "8.0.0.310",
+									expressions : true
+								},
+								notMeasured : notMeasured,
+								partial     : partial
+							}
+						);
+						var index = plainHtml( fileRead( out & "index.html" ) );
+						var calc  = plainHtml( fileRead( out & "Calc.cfc.html" ) );
+						var other = plainHtml( fileRead( out & "Other.cfc.html" ) );
+
+						expect( index ).toInclude( "Branch analysis: java, Lucee 8.0.0.310" );
+						expect( index ).toInclude( "Left out of the branch figures in 1 file" );
+						expect( index ).toInclude( "line 2, an expression inside a string is not measured; line 3, the compiled code" );
+						expect( calc ).toInclude( "Left out of the branch figures:" );
+						expect( calc ).toInclude( "line 2, an expression inside a string" );
+						expect( other ).notToInclude( "Left out of the branch figures" );
+					} finally {
+						directoryDelete( out, true );
+						directoryDelete( src, true );
+					}
+				}
+			);
+		} );
+
+		describe( "The coverage browser with a provider that counts code points, and a file it has no figures for", function(){
+			it(
+				title = "passes on what the analysis states about how it counts, and only that",
+				skip  = !isLucee,
+				body  = function(){
+					var model = new system.coverage.data.CoverageGeneratorLuceeCoverage();
+					prepareMock( model );
+					model.$property(
+						propertyName  = "analyser",
+						propertyScope = "variables",
+						mock          = createStub()
+					);
+
+					model.$property(
+						propertyName  = "capabilities",
+						propertyScope = "variables",
+						mock          = { branches : true }
+					);
+					var bare = model.getAnalysisInfo();
+					expect( bare ).notToHaveKey( "exactCounts" );
+					expect( bare ).notToHaveKey( "pseudoConstructorLogged" );
+					expect( bare.quirks ).toBeEmpty();
+
+					model.$property(
+						propertyName  = "capabilities",
+						propertyScope = "variables",
+						mock          = {
+							branches                : true,
+							exactCounts             : false,
+							pseudoConstructorLogged : true,
+							quirks                  : [ "static-blocks-unlogged" ]
+						}
+					);
+					var info = model.getAnalysisInfo();
+					expect( info.exactCounts ).toBeFalse();
+					expect( info.pseudoConstructorLogged ).toBeTrue();
+					expect( info.quirks ).toBe( [ "static-blocks-unlogged" ] );
+				}
+			);
+		} );
+
 		describe( "The decisions of a provider follow the contract", function(){
 			it( "accepts decisions that are well formed", function(){
 				expect( violations( validDecisions(), validSource() ) ).toBeEmpty();

@@ -95,9 +95,19 @@ component accessors="true" {
 			// Prepare coverage data
 			var qryCoverageData = generateCoverageData( getCoverageOptions() );
 
+			// What the provider could not measure and how it analysed the branches, for the reports to show
+			var analysis = {
+				"info"        : structKeyExists( variables.coverageGenerator, "getAnalysisInfo" ) ? variables.coverageGenerator.getAnalysisInfo() : {},
+				"notMeasured" : structKeyExists( variables.coverageGenerator, "getBranchesNotMeasured" ) ? variables.coverageGenerator.getBranchesNotMeasured() : {},
+				"partial"     : structKeyExists( variables.coverageGenerator, "getPartialLines" ) ? variables.coverageGenerator.getPartialLines() : {}
+			};
+
 			if ( getCoverageOptions().isBatched ) {
-				qryCoverageData = variables.coverageReporter.processCoverageReport( qryCoverageData );
+				qryCoverageData = variables.coverageReporter.processCoverageReport( qryCoverageData, analysis );
 			}
+
+			// The files with no figures to show a percentage of, such as one that changed after it was measured
+			analysis[ "unmeasured" ] = unmeasuredFiles( qryCoverageData, analysis.notMeasured );
 
 			// The files are written after the merge, so that a batched run reports every batch so far
 			// SonarQube Integration
@@ -110,10 +120,15 @@ component accessors="true" {
 			var lcovResults = processLcov( qryCoverageData, getCoverageOptions() );
 
 			// Generate Stats
-			var stats = processStats( qryCoverageData );
+			var stats = processStats( qryCoverageData, analysis.unmeasured );
 
 			// Generate code browser
-			var browserResults = processCodeBrowser( qryCoverageData, stats, getCoverageOptions() );
+			var browserResults = processCodeBrowser(
+				qryCoverageData,
+				stats,
+				getCoverageOptions(),
+				analysis
+			);
 
 			results.setCoverageEnabled( true );
 			results.setCoverageData( {
@@ -123,7 +138,8 @@ component accessors="true" {
 				"sonarQubeResults" : sonarQubeResults,
 				"coberturaResults" : coberturaResults,
 				"lcovResults"      : lcovResults,
-				"browserResults"   : browserResults
+				"browserResults"   : browserResults,
+				"analysis"         : analysis
 			} );
 
 			// Last, so that the data of a run survives a report that failed and the batch can be retried
@@ -343,19 +359,47 @@ component accessors="true" {
 	/**
 	 * Generate statistics from the coverage data
 	 */
-	private function processStats( required query qryCoverageData ){
+	private struct function unmeasuredFiles( required query qryCoverageData, required struct notMeasured ){
+		var found = {};
+		for ( var row in arguments.qryCoverageData ) {
+			if ( row.numExecutableLines > 0 || !structKeyExists( arguments.notMeasured, row.filePath ) ) {
+				continue;
+			}
+			for ( var entry in arguments.notMeasured[ row.filePath ] ) {
+				if ( listFindNoCase( "stale-source,page-unavailable", entry.reason ) ) {
+					found[ row.filePath ] = true;
+				}
+			}
+		}
+		return found;
+	}
+
+	/**
+	 * Build the stats of the run
+	 */
+	private function processStats( required query qryCoverageData, struct unmeasured = {} ){
 		var coverageStats = new stats.CoverageStats();
-		return coverageStats.generateStats( qryCoverageData );
+		return coverageStats.generateStats( qryCoverageData, arguments.unmeasured );
 	}
 
 	/**
 	 * Generate code browser
 	 */
-	private function processCodeBrowser( qryCoverageData, stats, opts ){
+	private function processCodeBrowser(
+		qryCoverageData,
+		stats,
+		opts,
+		struct analysis = {}
+	){
 		// Only generate browser if there's a generation path specified
 		if ( len( opts.browser.outputDir ) ) {
 			var codeBrowser = new browser.CodeBrowser( opts.coverageTresholds );
-			codeBrowser.generateBrowser( qryCoverageData, stats, opts.browser.outputDir );
+			codeBrowser.generateBrowser(
+				qryCoverageData,
+				stats,
+				opts.browser.outputDir,
+				arguments.analysis
+			);
 			return opts.browser.outputDir;
 		}
 		return "";

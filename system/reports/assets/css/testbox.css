@@ -1225,6 +1225,9 @@ body {
 .cv-sw--plain{background:var(--bs-secondary-bg);border:1px solid var(--bs-border-color)}
 .cv-li__pct{width:4.4em;text-align:right}
 .cv-error{white-space:pre-wrap}
+.cv-note ul{margin:.25rem 0 0;padding-left:1.25rem}
+.cv-note summary{cursor:pointer}
+.cv-left-out{font-size:.875rem}
 .cv-card .cvc h2,.cv-card .cv-details{color:var(--bs-body-color)}
 .cv-card .cvc .small,.cv-card .cv-details .small{color:var(--bs-secondary-color)}
 .cv-card .cv-details code{color:var(--bs-emphasis-color)}

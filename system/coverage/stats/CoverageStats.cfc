@@ -14,10 +14,11 @@ component accessors=true {
 	/**
 	 *
 	 * @qryCoverageData A query object containing coverage data
+	 * @unmeasured      The paths of the files with no figures, which are left out of the best and worst files
 	 *
 	 * @return struct of stats
 	 */
-	struct function generateStats( required query qryCoverageData ){
+	struct function generateStats( required query qryCoverageData, struct unmeasured = {} ){
 		var stats = {
 			numFiles              : qryCoverageData.recordCount,
 			percTotalCoverage     : 0,
@@ -80,12 +81,22 @@ component accessors=true {
 			stats.percTotalCoverage = stats.totalCoveredLines / stats.totalExecutableLines;
 		}
 
+		// A file with no figures is neither good nor bad
+		var unmeasuredHashes = [ "-" ];
+		for ( var row in qryData ) {
+			if ( structKeyExists( arguments.unmeasured, row.filePath ) ) {
+				arrayAppend( unmeasuredHashes, row.filePathHash );
+			}
+		}
+		var skipped = "'" & arrayToList( unmeasuredHashes, "','" ) & "'";
+
 		// Get files with best coverage
 		var qryBest = queryExecute(
 			"
 			SELECT *
 			FROM qryData
 			WHERE percCoverage > 0
+				AND filePathHash NOT IN ( #preserveSingleQuotes( skipped )# )
 			ORDER BY percCoverage DESC, filePath
 			",
 			{},
@@ -102,6 +113,7 @@ component accessors=true {
 			SELECT *
 			FROM qryData
 			WHERE filePathHash NOT IN ( #preserveSingleQuotes( listBestFilePathHashes )# )
+				AND filePathHash NOT IN ( #preserveSingleQuotes( skipped )# )
 				AND percCoverage < 1
 			ORDER BY percCoverage ASC, filePath
 			",

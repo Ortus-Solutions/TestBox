@@ -1,10 +1,15 @@
 <cfscript>
 	local.missed     = fileData.numExecutableLines - fileData.numCoveredLines
-	local.tone       = percentToTone( percentage )
+	local.measured   = !isUnmeasured( fileData.filePath )
+	local.tone       = local.measured ? percentToTone( percentage ) : "none"
 	local.sourceJSON = scriptSafe( serializeJSON( listToArray( replace( fileContents, chr( 13 ), "", "all" ), chr( 10 ), true ) ) )
 	local.hitsJSON   = scriptSafe( lineHits )
 	local.folder     = getDirectoryFromPath( fileData.relativeFilePath )
 	local.hasError   = len( fileData.compileError ?: "" )
+	local.leftOut    = notMeasuredFor( fileData.filePath )
+	local.given      = structKeyExists( variables, "analysis" ) ? variables.analysis : {}
+	local.givenInfo  = structKeyExists( local.given, "info" ) ? local.given.info : {}
+	local.exactCounts = hasExactCounts( givenInfo )
 	local.headerBack = '<a class="btn btn-outline-secondary btn-sm" href="#relPathToRoot#index.html"><svg class="tb-icon" aria-hidden="true" style="transform:scaleX(-1)"><use href="##i-chevron-right"/></svg> All files</a>'
 </cfscript>
 <cfoutput>
@@ -24,11 +29,12 @@
 		</nav>
 
 		<section class="cv-hero cv-#local.tone#">
-			<div class="cv-ring cv-ring--sm" style="--p:#percentage#"><div><span><b>#percentage#%</b></span></div></div>
+			<div class="cv-ring cv-ring--sm" style="--p:#local.measured ? percentage : 0#"><div><span><b>#local.measured ? percentage & "%" : "&ndash;"#</b></span></div></div>
 			<div>
 				<h1 class="h5 mb-1 text-body tb-mono">#encodeForHtml( listLast( fileData.relativeFilePath, "/" ) )#</h1>
-				<div class="progress cv-bar mb-2 cv-bar--wide"><div class="progress-bar cv-fill-#local.tone#" style="width:#percentage#%"></div></div>
+				<cfif local.measured><div class="progress cv-bar mb-2 cv-bar--wide"><div class="progress-bar cv-fill-#local.tone#" style="width:#percentage#%"></div></div></cfif>
 				<div class="d-flex flex-wrap gap-2 align-items-center">
+					<cfif !local.measured><span class="tb-chip tb-chip--plain">Not measured</span></cfif>
 					<span class="tb-chip tb-chip--plain tb-num">#fileData.numCoveredLines# covered</span>
 					<span class="tb-chip tb-chip--plain tb-num">#missed# missed</span>
 					<span class="tb-chip tb-chip--plain tb-num">#fileData.numExecutableLines# executable</span>
@@ -45,8 +51,15 @@
 			<div class="alert alert-danger cv-error" role="alert">#encodeForHtml( fileData.compileError )#</div>
 		</cfif>
 
+		<cfif arrayLen( local.leftOut )>
+			<div class="alert alert-warning cv-left-out" role="status">
+				Left out of the branch figures:
+				#encodeForHtml( notMeasuredText( local.leftOut ) )#
+			</div>
+		</cfif>
+
 		<div class="cv-legend mb-2">
-			<span><span class="cv-sw cv-fill-good"></span>Covered, hit count beside the line number</span>
+			<span<cfif !exactCounts> title="The count can be low when threads run at once; only ran or not is exact"</cfif>><span class="cv-sw cv-fill-good"></span>Covered, hit count beside the line number<cfif !exactCounts> (at least)</cfif></span>
 			<span><span class="cv-sw cv-fill-bad"></span>Never executed</span>
 			<span><span class="cv-sw cv-sw--plain"></span>Not executable</span>
 		</div>
