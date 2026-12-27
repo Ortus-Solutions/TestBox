@@ -9,6 +9,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- The new coverage option `generator` is the class path of the `CoverageGenerator` to use, instead of the one TestBox detects. It lets a project plug in its own coverage provider, which is built with the coverage options.
+
 ### Fixed
 
 - The coverage browser no longer fails on Lucee (6 and 7) with `No matching function [CHAR] found`: the page template uses `chr()`.

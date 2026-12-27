@@ -51,6 +51,48 @@ component extends="testbox.system.BaseSpec" {
 				expect( options.cobertura.XMLOutputPath ).toBe( "" );
 				expect( options.lcov.outputPath ).toBe( "" );
 				expect( options.isBatched ).toBeFalse();
+				expect( options.generator ).toBe( "" );
+			} );
+
+			it( "gives a named generator the coverage options", function(){
+				var model = new system.coverage.CoverageService( {
+					"enabled"   : true,
+					"generator" : "tests.resources.coverage.OptionsGenerator",
+					"mapping"   : "/app"
+				} );
+
+				expect( model.getCoverageGenerator().getGivenOptions().mapping ).toBe( "/app" );
+			} );
+
+			it( "makes stats for a provider that reports no compile errors", function(){
+				var data = queryNew(
+					"filePath,relativeFilePath,filePathHash,numLines,numCoveredLines,numExecutableLines,percCoverage",
+					"varchar,varchar,varchar,integer,integer,integer,double"
+				);
+				queryAddRow( data );
+				querySetCell( data, "filePath", "/src/A.cfc" );
+				querySetCell( data, "relativeFilePath", "/A.cfc" );
+				querySetCell( data, "filePathHash", "a" );
+				querySetCell( data, "numLines", 4 );
+				querySetCell( data, "numCoveredLines", 1 );
+				querySetCell( data, "numExecutableLines", 2 );
+				querySetCell( data, "percCoverage", 0.5 );
+
+				var stats = new system.coverage.stats.CoverageStats().generateStats( data );
+
+				expect( stats.totalCoveredLines ).toBe( 1 );
+				expect( stats.qryFilesBestCoverage.compileError ).toBe( "" );
+			} );
+
+			it( "loads the generator named by the generator option", function(){
+				var model = new system.coverage.CoverageService( {
+					"enabled"   : true,
+					"generator" : "system.coverage.data.CoverageGenerator"
+				} );
+
+				expect( model.getCoverageGenerator() ).toBeInstanceOf( "system.coverage.data.CoverageGenerator" );
+				// The abstract generator cannot capture, so coverage turns itself off
+				expect( model.getCoverageEnabled() ).toBeFalse();
 			} );
 
 			describe( "enabled coverage, disabled coverage batching", function(){
