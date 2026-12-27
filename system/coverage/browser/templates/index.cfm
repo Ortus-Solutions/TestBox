@@ -5,6 +5,7 @@
 	tone   = percentToTone( total )
 	good   = variables.coverageTresholds.good
 	bad    = variables.coverageTresholds.bad
+	hasBranches = stats.hasBranchCoverage ?: false
 	analysisText = analysisLine( variables.analysis.info ?: {} )
 	analysisNote = analysisNotes( variables.analysis.info ?: {} )
 	leftOut      = notMeasuredFiles( qryCoverageData )
@@ -33,6 +34,11 @@
 					<span class="text-body-secondary small tb-num">
 						#numberFormat( stats.totalCoveredLines )# of #numberFormat( stats.totalExecutableLines )# executable lines across #stats.numFiles# files
 					</span>
+					<cfif hasBranches>
+						<span class="text-body-secondary small tb-num">
+							&middot; #numberFormat( stats.totalCoveredBranches )# of #numberFormat( stats.totalBranches )# branches (#numberFormat( stats.percBranchCoverage * 100, "9.9" )#%)
+						</span>
+					</cfif>
 				</div>
 				<div class="progress-stacked cv-stack mb-3">
 					<div class="progress" style="width:#total#%"><div class="progress-bar cv-fill-#tone#"></div></div>
@@ -101,6 +107,7 @@
 								<span class="text-body-secondary small ms-1">#arrayLen( group.files )# #arrayLen( group.files ) == 1 ? "file" : "files"#</span>
 							</td>
 							<td class="text-end cv-num">#numberFormat( group.covered )# / #numberFormat( group.valid )#</td>
+							<cfif hasBranches><td class="text-end cv-num" title="Branches">#numberFormat( group.branchCovered )# / #numberFormat( group.branchValid )# br.</td></cfif>
 							<td class="cv-pct cv-#group.tone#">#group.measured ? numberFormat( group.percent, "9.9" ) & "%" : "not measured"#</td>
 						</tr>
 						<cfloop array="#group.files#" item="file">
@@ -116,6 +123,7 @@
 									<cfif file.measured><div class="progress cv-bar"><div class="progress-bar cv-fill-#fileTone#" style="width:#numberFormat( file.percent, "9.9" )#%"></div></div></cfif>
 								</td>
 								<td class="text-end cv-num">#numberFormat( file.covered )# / #numberFormat( file.valid )#</td>
+								<cfif hasBranches><td class="text-end cv-num" title="Branches">#file.branchValid ? "#numberFormat( file.branchCovered )# / #numberFormat( file.branchValid )# br." : ""#</td></cfif>
 								<td class="cv-pct cv-#fileTone#">#file.measured ? numberFormat( file.percent, "9.9" ) & "%" : "not measured"#</td>
 							</tr>
 						</cfloop>

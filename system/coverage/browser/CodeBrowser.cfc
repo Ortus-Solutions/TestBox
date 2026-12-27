@@ -105,6 +105,7 @@ component accessors=true {
 			var relPathToRoot  = repeatString( "../", levelsFromRoot - 1 );
 			var language       = languageFor( fileData.relativeFilePath );
 			var lineHits       = lineHitsFor( fileData.lineData );
+			var branchHits     = branchHitsFor( structKeyExists( fileData, "branchData" ) ? fileData.branchData : {} );
 
 			savecontent variable="local.fileTemplate" {
 				include "templates/file.cfm";
@@ -168,7 +169,9 @@ component accessors=true {
 					"folder"        : folder,
 					"files"         : [],
 					"covered"       : 0,
-					"valid"         : 0
+					"valid"         : 0,
+					"branchCovered" : 0,
+					"branchValid"   : 0
 				};
 			}
 			var group = byFolder[ folder ];
@@ -179,6 +182,8 @@ component accessors=true {
 					"name"          : listLast( row.relativeFilePath, "/" ),
 					"covered"       : row.numCoveredLines,
 					"valid"         : row.numExecutableLines,
+					"branchCovered" : structKeyExists( row, "numCoveredBranches" ) ? val( row.numCoveredBranches ) : 0,
+					"branchValid"   : structKeyExists( row, "numBranches" ) ? val( row.numBranches ) : 0,
 					"percent"       : row.percCoverage * 100,
 					"measured"      : !isUnmeasured( row.filePath ),
 					"compileError"  : ( isNull( row.compileError ) ? "" : row.compileError )
@@ -186,6 +191,8 @@ component accessors=true {
 			);
 			group.covered += row.numCoveredLines;
 			group.valid += row.numExecutableLines;
+			group.branchCovered += structKeyExists( row, "numCoveredBranches" ) ? val( row.numCoveredBranches ) : 0;
+			group.branchValid += structKeyExists( row, "numBranches" ) ? val( row.numBranches ) : 0;
 		}
 
 		var folders = byFolder.keyArray();
@@ -472,6 +479,63 @@ component accessors=true {
 			arrayAppend( pairs, [ val( line ), val( hits ) ] );
 		} );
 		return serializeJSON( pairs );
+	}
+
+	/**
+	 * Branch figures as a JSON array of [ line, covered, total, [ [ kind, label, hits ], ... ], [ [ kind, reached, [ [ label, hits ], ... ], [ [ line1, column1, line2, column2, hits ], ... ] ], ... ] ]. Only lines that hold branches are present.
+	 *
+	 * @branchData A struct of line number to branch data, see CoverageGenerator.groupBranchesByLine()
+	 */
+	string function branchHitsFor( required struct branchData ){
+		var entries = [];
+		for ( var line in arguments.branchData ) {
+			var branch = arguments.branchData[ line ];
+			var arms   = [];
+			for ( var arm in branch.arms ) {
+				arrayAppend( arms, [ arm.kind, arm.label, arm.hits ] );
+			}
+			var decisions = [];
+			for ( var decision in branch.decisions ?: [] ) {
+				var decisionArms = [];
+				for ( var arm in decision.arms ) {
+					arrayAppend( decisionArms, [ arm.label, arm.hits ] );
+				}
+				var spans = [];
+				for ( var span in decision.spans ?: [] ) {
+					arrayAppend(
+						spans,
+						[
+							span.from.line,
+							span.from.column,
+							span.to.line,
+							span.to.column,
+							span.hits,
+							span.arm ?: ""
+						]
+					);
+				}
+				arrayAppend(
+					decisions,
+					[
+						decision.kind,
+						decision.reached,
+						decisionArms,
+						spans
+					]
+				);
+			}
+			arrayAppend(
+				entries,
+				[
+					val( line ),
+					branch.covered,
+					branch.total,
+					arms,
+					decisions
+				]
+			);
+		}
+		return serializeJSON( entries );
 	}
 
 	/**

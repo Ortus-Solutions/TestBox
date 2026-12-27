@@ -120,6 +120,16 @@ component extends="testbox.system.BaseSpec" {
 					expect( byLine[ "3" ].decisions[ 2 ].reached ).toBe( -1 );
 					expect( byLine[ "3" ].decisions[ 2 ].arms[ 1 ].label ).toBe( "left true" );
 
+					var json = deserializeJSON(
+						new system.coverage.browser.CodeBrowser( { good : 85, bad : 50 } ).branchHitsFor( byLine )
+					);
+					expect( json[ 1 ][ 5 ] ).toHaveLength( 2 );
+					expect( json[ 1 ][ 5 ][ 1 ] ).toBe( [ "if", 4, [ [ "then", 1 ], [ "else", 3 ] ], [] ] );
+					// The parts of the source a decision tells about travel with it: line, column, line, column, hits and the arm it belongs to ("" for a tested operand)
+					expect( json[ 1 ][ 5 ][ 2 ][ 4 ] ).toBe( [
+						[ 4, 9, 4, 12, 0, "" ],
+						[ 4, 15, 4, 18, 2, "right" ]
+					] );
 				} );
 
 				it( "adds the branch figures to the coverage data of a provider that has them", function(){
@@ -299,6 +309,22 @@ component extends="testbox.system.BaseSpec" {
 					expect( stats.totalBranches ).toBe( 0 );
 				} );
 
+				it( "shows the branches of a file in the code browser", function(){
+					var browser = new system.coverage.browser.CodeBrowser( { good : 85, bad : 50 } );
+					var json    = deserializeJSON( browser.branchHitsFor( variables.coverage.branchData[ 1 ] ) );
+
+					expect( json ).toHaveLength( 1 );
+					expect( json[ 1 ][ 1 ] ).toBe( 3 );
+					expect( json[ 1 ][ 2 ] ).toBe( 1 );
+					expect( json[ 1 ][ 3 ] ).toBe( 3 );
+					expect( json[ 1 ][ 4 ] ).toHaveLength( 3 );
+					expect( json[ 1 ][ 4 ][ 3 ] ).toBe( [ "switch", "default", 0 ] );
+					expect( deserializeJSON( browser.branchHitsFor( {} ) ) ).toBeEmpty();
+
+					var group = browser.groupByFolder( variables.coverage )[ 1 ];
+					expect( group.branchValid ).toBe( 3 );
+					expect( group.branchCovered ).toBe( 1 );
+				} );
 			} );
 
 			it( "shows no percentage for a file with no figures, and leaves it out of the counts", function(){
