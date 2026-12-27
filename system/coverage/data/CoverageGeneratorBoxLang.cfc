@@ -30,6 +30,10 @@ component extends="CoverageGenerator" accessors=true {
 		return this;
 	}
 
+	string function getProviderName(){
+		return "BoxLang code profiler";
+	}
+
 	/**
 	 * Whether we're running on a BoxLang version that actually exposes the profiler
 	 * service AND has code profiling enabled in its runtime config.

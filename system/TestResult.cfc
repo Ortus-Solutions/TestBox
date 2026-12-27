@@ -599,7 +599,8 @@ component accessors="true" {
 				"sonarQubeResults" : coverageData.sonarQubeResults,
 				"coberturaResults" : coverageData.coberturaResults,
 				"lcovResults"      : coverageData.lcovResults,
-				"browserResults"   : coverageData.browserResults
+				"browserResults"   : coverageData.browserResults,
+				"provider"         : coverageData.provider ?: ""
 			};
 			result.coverage.data.stats = {
 				"numFiles"             : coverageData.stats.numFiles,

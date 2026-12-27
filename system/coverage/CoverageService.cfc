@@ -113,6 +113,7 @@ component accessors="true" {
 
 			results.setCoverageEnabled( true );
 			results.setCoverageData( {
+				"provider"         : structKeyExists( variables.coverageGenerator, "getProviderName" ) ? variables.coverageGenerator.getProviderName() : "",
 				"qryData"          : qryCoverageData,
 				"stats"            : stats,
 				"sonarQubeResults" : sonarQubeResults,
