@@ -1,11 +1,11 @@
 <cfscript>
-	missed     = fileData.numExecutableLines - fileData.numCoveredLines
-	tone       = percentToTone( percentage )
-	sourceJSON = scriptSafe( serializeJSON( listToArray( replace( fileContents, char( 13 ), "", "all" ), char( 10 ), true ) ) )
-	hitsJSON   = scriptSafe( lineHits )
-	folder     = getDirectoryFromPath( fileData.relativeFilePath )
-	hasError   = len( fileData.compileError ?: "" )
-	headerBack = '<a class="btn btn-outline-secondary btn-sm" href="#relPathToRoot#index.html"><svg class="tb-icon" aria-hidden="true" style="transform:scaleX(-1)"><use href="##i-chevron-right"/></svg> All files</a>'
+	local.missed     = fileData.numExecutableLines - fileData.numCoveredLines
+	local.tone       = percentToTone( percentage )
+	local.sourceJSON = scriptSafe( serializeJSON( listToArray( replace( fileContents, chr( 13 ), "", "all" ), chr( 10 ), true ) ) )
+	local.hitsJSON   = scriptSafe( lineHits )
+	local.folder     = getDirectoryFromPath( fileData.relativeFilePath )
+	local.hasError   = len( fileData.compileError ?: "" )
+	local.headerBack = '<a class="btn btn-outline-secondary btn-sm" href="#relPathToRoot#index.html"><svg class="tb-icon" aria-hidden="true" style="transform:scaleX(-1)"><use href="##i-chevron-right"/></svg> All files</a>'
 </cfscript>
 <cfoutput>
 <!DOCTYPE html>
@@ -20,14 +20,14 @@
 		<cfinclude template="header.cfm">
 
 		<nav class="cv-crumb mb-2 text-body-secondary" aria-label="Breadcrumb">
-			<a href="#relPathToRoot#index.html">all files</a><cfloop list="#fileData.relativeFilePath#" delimiters="/" item="part" index="i"> / <cfif i == listLen( fileData.relativeFilePath, "/" )><span class="text-body">#encodeForHtml( part )#</span><cfelse>#encodeForHtml( part )#</cfif></cfloop>
+			<a href="#relPathToRoot#index.html">all files</a><cfloop list="#fileData.relativeFilePath#" delimiters="/" item="local.part" index="local.i"> / <cfif i == listLen( fileData.relativeFilePath, "/" )><span class="text-body">#encodeForHtml( part )#</span><cfelse>#encodeForHtml( part )#</cfif></cfloop>
 		</nav>
 
-		<section class="cv-hero cv-#tone#">
+		<section class="cv-hero cv-#local.tone#">
 			<div class="cv-ring cv-ring--sm" style="--p:#percentage#"><div><span><b>#percentage#%</b></span></div></div>
 			<div>
 				<h1 class="h5 mb-1 text-body tb-mono">#encodeForHtml( listLast( fileData.relativeFilePath, "/" ) )#</h1>
-				<div class="progress cv-bar mb-2 cv-bar--wide"><div class="progress-bar cv-fill-#tone#" style="width:#percentage#%"></div></div>
+				<div class="progress cv-bar mb-2 cv-bar--wide"><div class="progress-bar cv-fill-#local.tone#" style="width:#percentage#%"></div></div>
 				<div class="d-flex flex-wrap gap-2 align-items-center">
 					<span class="tb-chip tb-chip--plain tb-num">#fileData.numCoveredLines# covered</span>
 					<span class="tb-chip tb-chip--plain tb-num">#missed# missed</span>
