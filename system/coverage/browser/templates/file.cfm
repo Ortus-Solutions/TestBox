@@ -5,13 +5,16 @@
 	local.sourceJSON = scriptSafe( serializeJSON( listToArray( replace( fileContents, chr( 13 ), "", "all" ), chr( 10 ), true ) ) )
 	local.hitsJSON   = scriptSafe( lineHits )
 	local.branchJSON = scriptSafe( branchHits )
+	local.partialJSON = scriptSafe( partialLinesFor( fileData.filePath ) )
 	local.hasBranches = ( fileData.numBranches ?: 0 ) > 0
 	local.folder     = getDirectoryFromPath( fileData.relativeFilePath )
 	local.hasError   = len( fileData.compileError ?: "" )
 	local.leftOut    = notMeasuredFor( fileData.filePath )
 	local.given      = structKeyExists( variables, "analysis" ) ? variables.analysis : {}
 	local.givenInfo  = structKeyExists( local.given, "info" ) ? local.given.info : {}
+	local.offsetUnit = ( givenInfo.offsetUnit ?: "utf16" ) == "codepoint" ? "codepoint" : "utf16"
 	local.exactCounts = hasExactCounts( givenInfo )
+	local.hasPartial = arrayLen( deserializeJSON( partialLinesFor( fileData.filePath ) ) ) > 0
 	local.headerBack = '<a class="btn btn-outline-secondary btn-sm" href="#relPathToRoot#index.html"><svg class="tb-icon" aria-hidden="true" style="transform:scaleX(-1)"><use href="##i-chevron-right"/></svg> All files</a>'
 </cfscript>
 <cfoutput>
@@ -67,6 +70,9 @@
 			<span<cfif !exactCounts> title="The count can be low when threads run at once; only ran or not is exact"</cfif>><span class="cv-sw cv-fill-good"></span>Covered, hit count beside the line number<cfif !exactCounts> (at least)</cfif></span>
 			<span><span class="cv-sw cv-fill-bad"></span>Never executed</span>
 			<span><span class="cv-sw cv-sw--plain"></span>Not executable</span>
+			<cfif hasPartial>
+				<span><span class="cv-sw cv-fill-mid"></span>Covered, but some statements of the line never ran</span>
+			</cfif>
 			<cfif local.hasBranches>
 				<span><span class="cv-br cv-br--full">2/2</span>Branches that ran, out of the branches of the decision</span>
 				<span><span class="cv-br cv-br--part">1/2</span>Some branches never ran, click for every arm</span>
@@ -77,7 +83,7 @@
 	</main>
 	<script>#asset( "vendor/prism.min.js" )#</script>
 	<script>
-		window.CV = { lang: "#language#", source: #sourceJSON#, hits: #hitsJSON#, branches: #branchJSON# }
+		window.CV = { lang: "#language#", source: #sourceJSON#, hits: #hitsJSON#, branches: #branchJSON#, partial: #partialJSON#, offsetUnit: "#offsetUnit#" }
 	</script>
 	<cfinclude template="browser.js.cfm">
 	<cfinclude template="file.js.cfm">

@@ -260,6 +260,11 @@ component extends="testbox.system.BaseSpec" {
 				variables.browser = new system.coverage.browser.CodeBrowser( { "good" : 85, "bad" : 50 } );
 			} );
 
+			it( "has no partial lines to describe before a run", function(){
+				var model = new system.coverage.browser.CodeBrowser( {} );
+				expect( deserializeJSON( model.partialLinesFor( "/src/Calc.cfc" ) ) ).toBeEmpty();
+			} );
+
 			it( "describes the analysis in one line", function(){
 				var line = browser.analysisLine( {
 					provider          : "lucee-coverage",
@@ -424,6 +429,14 @@ component extends="testbox.system.BaseSpec" {
 						expect( calc ).toInclude( "Left out of the branch figures:" );
 						expect( calc ).toInclude( "line 2, an expression inside a string" );
 						expect( other ).notToInclude( "Left out of the branch figures" );
+						// The lines where only some of the statements ran travel to the page as line, statements, not run
+						expect( calc ).toInclude( "partial: [[1,2,1]]" );
+						expect( other ).toInclude( "partial: []" );
+						// A provider that does not say what its columns count is read as UTF-16
+						expect( calc ).toInclude( "offsetUnit: ""utf16""" );
+						// ... and the legend explains the marker only on the page that has one
+						expect( calc ).toInclude( "some statements of the line never ran" );
+						expect( other ).notToInclude( "some statements of the line never ran" );
 					} finally {
 						directoryDelete( out, true );
 						directoryDelete( src, true );
@@ -433,6 +446,92 @@ component extends="testbox.system.BaseSpec" {
 		} );
 
 		describe( "The coverage browser with a provider that counts code points, and a file it has no figures for", function(){
+			it(
+				title = "tells the page what the columns count and says a whole file was left out",
+				body  = function(){
+					var browser = new system.coverage.browser.CodeBrowser( { "good" : 85, "bad" : 50 } );
+					var out     = getTempDirectory() & "tb-cov-#createUUID()#/";
+					var src     = getTempDirectory() & "tb-cov-src-#createUUID()#/";
+					directoryCreate( src );
+					fileWrite( src & "Emoji.cfc", "x = ""😀"" ? 1 : 2" );
+
+					var qry = queryNew(
+						"filePath,relativeFilePath,filePathHash,numLines,numCoveredLines,numExecutableLines,percCoverage,lineData,compileError",
+						"varchar,varchar,varchar,integer,integer,integer,double,object,varchar"
+					);
+					addRow(
+						qry,
+						{
+							filePath           : src & "Emoji.cfc",
+							relativeFilePath   : "/Emoji.cfc",
+							filePathHash       : "e",
+							numLines           : 1,
+							numCoveredLines    : 0,
+							numExecutableLines : 0,
+							percCoverage       : 0,
+							lineData           : {},
+							compileError       : ""
+						}
+					);
+					var notMeasured                  = {};
+					notMeasured[ src & "Emoji.cfc" ] = [ { line : 1, reason : "stale-source" } ];
+
+					try {
+						browser.generateBrowser(
+							qry,
+							{
+								numFiles             : 1,
+								percTotalCoverage    : 0,
+								totalCoveredLines    : 0,
+								totalExecutableLines : 0
+							},
+							out,
+							{
+								info        : { analysis : "native", offsetUnit : "codepoint" },
+								notMeasured : notMeasured,
+								partial     : {}
+							}
+						);
+
+						expect( fileRead( out & "Emoji.cfc.html" ) ).toInclude( "offsetUnit: ""codepoint""" );
+						expect( fileRead( out & "Emoji.cfc.html" ) ).toInclude( "Left out of the branch figures:" );
+						expect( fileRead( out & "Emoji.cfc.html" ) ).toInclude( "the file changed after it was measured" );
+						expect( fileRead( out & "index.html" ) ).toInclude( "the file changed after it was measured" );
+					} finally {
+						directoryDelete( out, true );
+						directoryDelete( src, true );
+					}
+				}
+			);
+
+			it(
+				title = "says which unit the span columns use, UTF-16 unless the analysis says otherwise",
+				skip  = !isLucee,
+				body  = function(){
+					var model = new system.coverage.data.CoverageGeneratorLuceeCoverage();
+					prepareMock( model );
+					model.$property(
+						propertyName  = "analyser",
+						propertyScope = "variables",
+						mock          = createStub()
+					);
+
+					model.$property(
+						propertyName  = "capabilities",
+						propertyScope = "variables",
+						mock          = { branches : true }
+					);
+					expect( model.getAnalysisInfo().offsetUnit ).toBe( "utf16" );
+
+					model.$property(
+						propertyName  = "capabilities",
+						propertyScope = "variables",
+						mock          = { branches : true, offsetUnit : "codepoint" }
+					);
+					expect( model.getAnalysisInfo().offsetUnit ).toBe( "codepoint" );
+				}
+			);
+
 			it(
 				title = "passes on what the analysis states about how it counts, and only that",
 				skip  = !isLucee,

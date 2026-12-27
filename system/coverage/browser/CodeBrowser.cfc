@@ -38,7 +38,7 @@ component accessors=true {
 	 * @qryCoverageData  A query object containing coverage data
 	 * @stats            A struct of overview stats
 	 * @browserOutputDir Generation folder for code browser
-	 * @analysis         What the provider says about its analysis: { info, notMeasured, unmeasured }, see
+	 * @analysis         What the provider says about its analysis: { info, notMeasured, partial, unmeasured }, see
 	 */
 	function generateBrowser(
 		required query qryCoverageData,
@@ -428,6 +428,31 @@ component accessors=true {
 			.sort( function( a, b ){
 				return a.line - b.line;
 			} );
+	}
+
+	/**
+	 * The lines of a file where only some of the statements ran, as a JSON array of [ line, statements, notRun ] pairs.
+	 *
+	 * @filePath the absolute path of the file, as the provider knows it
+	 */
+	string function partialLinesFor( required string filePath ){
+		var given = structKeyExists( variables, "analysis" ) ? variables.analysis : {};
+		var all   = structKeyExists( given, "partial" ) ? given.partial : {};
+		var key   = structKeyExists( all, arguments.filePath ) ? arguments.filePath : replace(
+			arguments.filePath,
+			"\",
+			"/",
+			"all"
+		);
+		var entries = structKeyExists( all, key ) ? all[ key ] : [];
+		return serializeJSON(
+			entries.map( function( entry ){
+				// The fourth value: put together from several batches
+				return structKeyExists( entry, "acrossBatches" ) && entry.acrossBatches
+				 ? [ entry.line, entry.statements, entry.notRun, 1 ]
+				 : [ entry.line, entry.statements, entry.notRun ];
+			} )
+		);
 	}
 
 	/**

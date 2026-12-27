@@ -1251,3 +1251,10 @@ body {
 .cv-card .cvc h2,.cv-card .cv-details{color:var(--bs-body-color)}
 .cv-card .cvc .small,.cv-card .cv-details .small{color:var(--bs-secondary-color)}
 .cv-card .cv-details code{color:var(--bs-emphasis-color)}
+
+.rc{text-decoration-line:underline;text-decoration-thickness:2px;text-underline-offset:3px}
+.rc-ok{text-decoration-color:rgba(var(--bs-success-rgb),.75)}
+.rc-no{text-decoration-style:wavy;text-decoration-color:var(--bs-danger);background:rgba(var(--bs-danger-rgb),.10)}
+.rc-d1{text-underline-offset:6px}
+.rc-d2{text-underline-offset:9px}
+.rc-d3{text-underline-offset:12px}
