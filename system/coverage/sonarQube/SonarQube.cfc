@@ -50,6 +50,15 @@ component accessors=true {
 				var lineNode                           = xmlElemNew( coverageXML, "lineToCover" );
 				lineNode.XMLAttributes[ "lineNumber" ] = line;
 				lineNode.XMLAttributes[ "covered" ]    = covered;
+				// Sonar reads the branches of a line next to the line
+				if (
+					structKeyExists( row, "branchData" ) &&
+					!isNull( row.branchData ) &&
+					structKeyExists( row.branchData, line )
+				) {
+					lineNode.XMLAttributes[ "branchesToCover" ] = row.branchData[ line ].total;
+					lineNode.XMLAttributes[ "coveredBranches" ] = row.branchData[ line ].covered;
+				}
 				fileNode.XMLChildren.append( lineNode );
 			}
 			rootNode.XMLChildren.append( fileNode );
@@ -77,11 +86,11 @@ component accessors=true {
 	 * Create the folder of a file path, with its parents, when it does not exist yet
 	 */
 	private function makeFolder( required string filePath ){
-		directoryCreate(
-			getDirectoryFromPath( arguments.filePath ),
-			true,
-			true
-		);
+		// One argument only: Adobe 2023 takes no more. The parents are created too.
+		var folder = getDirectoryFromPath( arguments.filePath );
+		if ( len( folder ) && !directoryExists( folder ) ) {
+			directoryCreate( folder );
+		}
 	}
 
 }

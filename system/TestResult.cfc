@@ -599,7 +599,8 @@ component accessors="true" {
 				"sonarQubeResults" : coverageData.sonarQubeResults,
 				"coberturaResults" : coverageData.coberturaResults,
 				"lcovResults"      : coverageData.lcovResults,
-				"browserResults"   : coverageData.browserResults
+				"browserResults"   : coverageData.browserResults,
+				"provider"         : coverageData.provider ?: ""
 			};
 			result.coverage.data.stats = {
 				"numFiles"             : coverageData.stats.numFiles,
@@ -607,6 +608,13 @@ component accessors="true" {
 				"totalExecutableLines" : coverageData.stats.totalExecutableLines,
 				"totalCoveredLines"    : coverageData.stats.totalCoveredLines
 			};
+			// Branch figures are there when the coverage provider can tell which branches ran
+			if ( structKeyExists( coverageData.stats, "hasBranchCoverage" ) ) {
+				result.coverage.data.stats[ "hasBranchCoverage" ]    = coverageData.stats.hasBranchCoverage;
+				result.coverage.data.stats[ "percBranchCoverage" ]   = coverageData.stats.percBranchCoverage;
+				result.coverage.data.stats[ "totalBranches" ]        = coverageData.stats.totalBranches;
+				result.coverage.data.stats[ "totalCoveredBranches" ] = coverageData.stats.totalCoveredBranches;
+			}
 		}
 
 		return result;

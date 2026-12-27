@@ -6,6 +6,7 @@
 <cfset local.tone    = codeBrowser.percentToTone( local.percent )>
 <cfset local.counts  = structKeyExists( coverageData, "qryData" ) ? codeBrowser.toneCounts( coverageData.qryData ) : { good : 0, mid : 0, bad : 0 }>
 <cfset local.opts    = getCoverageOptions().coverageTresholds>
+<cfset local.analysisLine = structKeyExists( coverageData, "analysis" ) ? codeBrowser.analysisLine( coverageData.analysis.info ?: {} ) : "">
 <cfset local.reports = []>
 <cfif len( coverageData.coberturaResults )><cfset arrayAppend( local.reports, { icon : "braces", label : "Cobertura", path : coverageData.coberturaResults } )></cfif>
 <cfif len( coverageData.lcovResults )><cfset arrayAppend( local.reports, { icon : "braces", label : "LCOV", path : coverageData.lcovResults } )></cfif>
@@ -21,12 +22,13 @@
 		<div class="min-w-0">
 			<h2 class="h6 mb-1 d-flex align-items-center gap-2">
 				<svg class="tb-icon" aria-hidden="true"><use href="##i-graph-up-arrow"/></svg> Code coverage report
-				<span class="badge text-bg-secondary fw-normal">BoxLang code profiler</span>
+				<cfif len( coverageData.provider ?: "" )><span class="badge text-bg-secondary fw-normal">#encodeForHtml( coverageData.provider )#</span></cfif>
 			</h2>
 			<div class="progress-stacked cv-stack mb-2">
 				<div class="progress" style="width:#local.percent#%"><div class="progress-bar cv-fill-#local.tone#"></div></div>
 				<div class="progress" style="width:#100 - local.percent#%"><div class="progress-bar cv-rest"></div></div>
 			</div>
+			<cfif len( local.analysisLine )><div class="small text-body-secondary mb-1">#encodeForHtml( local.analysisLine )#</div></cfif>
 			<div class="d-flex flex-wrap gap-2 align-items-center">
 				<span class="small text-body-secondary tb-num">#numberFormat( stats.totalCoveredLines )# of #numberFormat( stats.totalExecutableLines )# lines &middot; #stats.numFiles# files</span>
 				<span class="tb-chip tb-chip--plain"><span class="cv-dot cv-fill-good"></span> #local.counts.good# at #local.opts.good#%+</span>

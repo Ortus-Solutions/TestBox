@@ -19,6 +19,10 @@ component extends="CoverageGenerator" accessors=true {
 		return this;
 	}
 
+	string function getProviderName(){
+		return "FusionReactor";
+	}
+
 	/**
 	 * Whether FusionReactor's line performance instrumentation is currently loaded.
 	 *

@@ -14,6 +14,10 @@
  * pathToCapture Absolute path to root folder to capture coverage. Typically your web root
  * whitelist A comma-delimited list of file globbing paths relative to your pathToCapture of the ONLY files to match.  When emtpy, everything is matched by default
  * blacklist A comma-delimited list of file globbing paths relative to your pathToCapture of files to ignore
+ * generator Optional class path of a CoverageGenerator to use instead of the auto-detected one (BoxLang profiler, then FusionReactor, then the lucee-coverage recorder on Lucee when it is loaded), e.g. testbox.system.coverage.data.CoverageGeneratorLuceeCoverage
+ * isBatched Boolean, for a run split over several requests: with a batchId, each one reports the coverage of all the batches so far
+ * batchId An ID shared by the batches of one run, and new for each run. Without it, nothing is merged
+ * cleanAfter Boolean, set it on the last batch of a run to delete the run's saved data once its reports are written
  *
  */
 component accessors="true" {
@@ -91,6 +95,21 @@ component accessors="true" {
 			// Prepare coverage data
 			var qryCoverageData = generateCoverageData( getCoverageOptions() );
 
+			// What the provider could not measure and how it analysed the branches, for the reports to show
+			var analysis = {
+				"info"        : structKeyExists( variables.coverageGenerator, "getAnalysisInfo" ) ? variables.coverageGenerator.getAnalysisInfo() : {},
+				"notMeasured" : structKeyExists( variables.coverageGenerator, "getBranchesNotMeasured" ) ? variables.coverageGenerator.getBranchesNotMeasured() : {},
+				"partial"     : structKeyExists( variables.coverageGenerator, "getPartialLines" ) ? variables.coverageGenerator.getPartialLines() : {}
+			};
+
+			if ( getCoverageOptions().isBatched ) {
+				qryCoverageData = variables.coverageReporter.processCoverageReport( qryCoverageData, analysis );
+			}
+
+			// The files with no figures to show a percentage of, such as one that changed after it was measured
+			analysis[ "unmeasured" ] = unmeasuredFiles( qryCoverageData, analysis.notMeasured );
+
+			// The files are written after the merge, so that a batched run reports every batch so far
 			// SonarQube Integration
 			var sonarQubeResults = processSonarQube( qryCoverageData, getCoverageOptions() );
 
@@ -100,25 +119,33 @@ component accessors="true" {
 			// LCOV Integration
 			var lcovResults = processLcov( qryCoverageData, getCoverageOptions() );
 
-			if ( getCoverageOptions().isBatched ) {
-				qryCoverageData = variables.coverageReporter.processCoverageReport( qryCoverageData );
-			}
-
 			// Generate Stats
-			var stats = processStats( qryCoverageData );
+			var stats = processStats( qryCoverageData, analysis.unmeasured );
 
 			// Generate code browser
-			var browserResults = processCodeBrowser( qryCoverageData, stats, getCoverageOptions() );
+			var browserResults = processCodeBrowser(
+				qryCoverageData,
+				stats,
+				getCoverageOptions(),
+				analysis
+			);
 
 			results.setCoverageEnabled( true );
 			results.setCoverageData( {
+				"provider"         : structKeyExists( variables.coverageGenerator, "getProviderName" ) ? variables.coverageGenerator.getProviderName() : "",
 				"qryData"          : qryCoverageData,
 				"stats"            : stats,
 				"sonarQubeResults" : sonarQubeResults,
 				"coberturaResults" : coberturaResults,
 				"lcovResults"      : lcovResults,
-				"browserResults"   : browserResults
+				"browserResults"   : browserResults,
+				"analysis"         : analysis
 			} );
+
+			// Last, so that the data of a run survives a report that failed and the batch can be retried
+			if ( getCoverageOptions().isBatched ) {
+				variables.coverageReporter.endCoverageReport();
+			}
 		}
 
 		return this;
@@ -220,8 +247,17 @@ component accessors="true" {
 		if ( !structKeyExists( opts, "blacklist" ) || isNull( opts.blacklist ) ) {
 			opts.blacklist = "";
 		}
+		if ( !structKeyExists( opts, "generator" ) || isNull( opts.generator ) ) {
+			opts.generator = "";
+		}
 		if ( !structKeyExists( opts, "isBatched" ) || isNull( opts.isBatched ) ) {
 			opts.isBatched = false;
+		}
+		if ( !structKeyExists( opts, "batchId" ) || isNull( opts.batchId ) ) {
+			opts.batchId = "";
+		}
+		if ( !structKeyExists( opts, "cleanAfter" ) || isNull( opts.cleanAfter ) ) {
+			opts.cleanAfter = false;
 		}
 
 		// If no path provided to capture
@@ -281,7 +317,7 @@ component accessors="true" {
 	private function processSonarQube( required query qryCoverageData, required struct opts ){
 		if ( len( opts.sonarQube.XMLOutputPath ) ) {
 			// Create XML generator
-			var sonarQube = new sonarqube.SonarQube();
+			var sonarQube = new sonarQube.SonarQube();
 			// Prettify output
 			sonarQube.setFormatXML( true );
 
@@ -323,19 +359,47 @@ component accessors="true" {
 	/**
 	 * Generate statistics from the coverage data
 	 */
-	private function processStats( required query qryCoverageData ){
+	private struct function unmeasuredFiles( required query qryCoverageData, required struct notMeasured ){
+		var found = {};
+		for ( var row in arguments.qryCoverageData ) {
+			if ( row.numExecutableLines > 0 || !structKeyExists( arguments.notMeasured, row.filePath ) ) {
+				continue;
+			}
+			for ( var entry in arguments.notMeasured[ row.filePath ] ) {
+				if ( listFindNoCase( "stale-source,page-unavailable", entry.reason ) ) {
+					found[ row.filePath ] = true;
+				}
+			}
+		}
+		return found;
+	}
+
+	/**
+	 * Build the stats of the run
+	 */
+	private function processStats( required query qryCoverageData, struct unmeasured = {} ){
 		var coverageStats = new stats.CoverageStats();
-		return coverageStats.generateStats( qryCoverageData );
+		return coverageStats.generateStats( qryCoverageData, arguments.unmeasured );
 	}
 
 	/**
 	 * Generate code browser
 	 */
-	private function processCodeBrowser( qryCoverageData, stats, opts ){
+	private function processCodeBrowser(
+		qryCoverageData,
+		stats,
+		opts,
+		struct analysis = {}
+	){
 		// Only generate browser if there's a generation path specified
 		if ( len( opts.browser.outputDir ) ) {
 			var codeBrowser = new browser.CodeBrowser( opts.coverageTresholds );
-			codeBrowser.generateBrowser( qryCoverageData, stats, opts.browser.outputDir );
+			codeBrowser.generateBrowser(
+				qryCoverageData,
+				stats,
+				opts.browser.outputDir,
+				arguments.analysis
+			);
 			return opts.browser.outputDir;
 		}
 		return "";
@@ -360,10 +424,16 @@ component accessors="true" {
 	 *
 	 * Auto-detects the engine provider: BoxLang when {@code server} exposes the
 	 * "boxlang" key AND its code-profiling provider reports available (profiler
-	 * service reachable + {@code codeProfilerEnabled} config on), otherwise the
-	 * FusionReactor provider.
+	 * service reachable + {@code codeProfilerEnabled} config on), then
+	 * FusionReactor, then the lucee-coverage recorder on Lucee when it is loaded.
+	 * Without any of them the FusionReactor provider is returned, and turns coverage off. The {@code generator} option names a CoverageGenerator
+	 * class path and skips the detection.
 	 */
 	private component function loadCoverageGenerator(){
+		if ( len( getCoverageOptions().generator ) ) {
+			return createObject( "component", getCoverageOptions().generator ).init( getCoverageOptions() );
+		}
+
 		if ( server.keyExists( "boxlang" ) ) {
 			var boxLangGenerator = new data.CoverageGeneratorBoxLang();
 			if ( boxLangGenerator.isProviderAvailable() ) {
@@ -371,14 +441,41 @@ component accessors="true" {
 			}
 		}
 
+		// On Lucee, FusionReactor keeps priority. The lucee-coverage recorder is the fallback when FusionReactor is not there.
+		if ( server.keyExists( "lucee" ) ) {
+			try {
+				var fusionReactorGenerator = new data.CoverageGeneratorFusionReactor();
+				if ( fusionReactorGenerator.isProviderAvailable() ) {
+					return fusionReactorGenerator;
+				}
+			} catch ( any e ) {
+				// A FusionReactor that cannot be probed is no FusionReactor: try the recorder
+			}
+
+			var luceeCoverageGenerator = new data.CoverageGeneratorLuceeCoverage();
+			if ( luceeCoverageGenerator.isProviderAvailable() ) {
+				return luceeCoverageGenerator;
+			}
+		}
+
 		return new data.CoverageGeneratorFusionReactor();
 	}
 
 	/**
-	 * Acquire a CoverageGenerator component which does the hard work.
+	 * Build the CoverageReporter which merges the batches of a batched run. Without a batchId it merges and saves nothing.
+	 *
+	 * Its data goes to the temp directory, in a folder per pathToCapture and batchId: it has to outlive the request, and
+	 * the code browser deletes its output folder. The batchId can come from a URL, so only its hash is part of the path.
 	 */
 	private component function loadCoverageReporter(){
-		return new CoverageReporter( { outputDir : getCoverageOptions().browser.outputDir } );
+		var opts    = getCoverageOptions();
+		var dataDir = getTempDirectory() & "/testbox-coverage/" & hash( opts.pathToCapture & "|" & opts.batchId ) & "/";
+
+		return new CoverageReporter( {
+			outputDir  : normalizeSlashes( dataDir ),
+			isBatched  : opts.isBatched && len( opts.batchId ) > 0,
+			cleanAfter : opts.cleanAfter
+		} );
 	}
 
 }

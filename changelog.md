@@ -9,6 +9,29 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- The new coverage option `generator` is the class path of the `CoverageGenerator` to use, instead of the one TestBox detects. It lets a project plug in its own coverage provider, which is built with the coverage options. The reports name what measured the run through the provider's `getProviderName()`.
+- A coverage provider for Lucee that reads the [lucee-coverage](https://github.com/xdecock/lucee-coverage) line recorder (`CoverageGeneratorLuceeCoverage`), loaded as a `-javaagent` or as an OSGi bundle, an alternative to FusionReactor. It needs lucee-coverage 2.0.0 or later. It is detected on Lucee when the recorder is loaded and FusionReactor is not, or selected with the `generator` option.
+- Branch coverage. A coverage provider can now say which branch of every `if`/`else if`/`else`, `switch`, loop and `catch` ran, through the new `supportsBranchCoverage()` and `getBranchDecisions()` hooks of `CoverageGenerator`. The coverage query gets the `numBranches`, `numCoveredBranches` and `branchData` columns, and the stats get `hasBranchCoverage`, `totalBranches`, `totalCoveredBranches` and `percBranchCoverage`. Providers without the hooks keep reporting line coverage only.
+- Branch figures in the reports, whenever the provider has them: Cobertura (`branch-rate`, `branches-covered`/`branches-valid` and a `condition-coverage` with its conditions on every line that holds a decision), LCOV (`BRDA`, `BRF` and `BRH`), SonarQube (`branchesToCover` and `coveredBranches`), the HTML coverage card, the text, console and min text reporters, and the JSON result.
+- The lucee-coverage provider reports branch coverage by asking the lucee-coverage analysis (`Coverage.cfc`, its `cfml` folder mapped as `/luceecoverage`): statement branches and, with the agent started as `=expressions`, the arms of `&&`, `||`, ternary and elvis operators, with the parts of the source each one evaluated. Without that mapping it reports lines only, and says so.
+- With `isBatched`, the branch figures, the left out files and the partly run lines are merged across batches too; the last two are kept in a `coverageAnalysis.json` beside `coverageReport.json`. A file with no figures at all, such as one that changed after it was measured, shows as not measured rather than as covered.
+- The code browser shows the branches per project, folder and file, a covered/total badge beside each decision, and chips for the arms that never ran, or for the ones that ran when those are fewer, with a button to show every arm.
+- The code browser and the stats card say how the branches were analysed ("Branch analysis: java, Lucee 8.0.0.310, lucee-coverage 1.2.3"), list the files with something the analysis could not measure, and underline the parts of an expression that ran or never ran. A provider tells it through the new `getAnalysisInfo()` and `getBranchesNotMeasured()` hooks of `CoverageGenerator`.
+- The code browser marks a line where only some of the statements ran (a one-line closure whose body was never called): the line keeps its hits, gets the warning marker and "1 of 2 statements never ran". A provider tells it through the new `getPartialLines()` hook of `CoverageGenerator`; the lucee-coverage provider fills it from `partialLines()` of the lucee-coverage analysis.
+- A file the lucee-coverage analysis has no lines for (a source that changed after it was measured, or a page it cannot read) is now listed as left out of the figures, as a whole file, instead of showing with no explanation.
+- The code browser underlines the right text when a provider counts the columns of a span in code points (RustCFML) and not in UTF-16 units (Lucee): the provider says so with `offsetUnit` in `getAnalysisInfo()`, and a line with an emoji is no longer shifted.
+- The coverage reports say how the provider counts, from what its analysis states: a note on the index page for statements it leaves out (outside functions, static blocks, constant defaults) or a recorder that cannot load, and a legend that reads "at least" when the hit counts can be low under threads. A provider that states nothing adds nothing.
+
+### Fixed
+
+- The coverage browser no longer fails on Lucee (6 and 7) with `No matching function [CHAR] found`: the page template uses `chr()`.
+- The coverage browser no longer shows the source of another file on a page when it is generated on Lucee: the pages are rendered in parallel and the page template kept its variables in the component's `variables` scope, where the threads shared them. The template now keeps them in its own `local` scope.
+- On Adobe ColdFusion, the page of a file no longer takes the colour of the total coverage instead of its own.
+- Batched code coverage (`isBatched`) can now merge its batches. Before, the option never reached the merge, so the stats, code browser and report files held the last batch only. Give the batches of one run the same `batchId`, and each run a new one (new `batchId` coverage option, and URL parameter of the HTML and streaming runners). The lines of those batches are merged and their hits summed, and the SonarQube, Cobertura and LCOV files are written from the merged data. The data is kept in the server's temp directory, one set for each `pathToCapture` and `batchId`. Without a `batchId` nothing is merged or saved, as before. Set `cleanAfter` (coverage option and URL parameter) on the last batch of a run to delete the saved data of that run once its reports are written.
+- The SonarQube, Cobertura and LCOV coverage files can be written on Adobe ColdFusion 2023. The writers passed `directoryCreate()` more arguments than it takes there, and the SonarQube writer was not found on case sensitive file systems.
+
 ## [7.3.1] - 2026-12-23
 
 ## [7.3.1] - 2026-12-23

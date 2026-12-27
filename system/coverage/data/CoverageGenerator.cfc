@@ -42,6 +42,13 @@ component accessors=true {
 	}
 
 	/**
+	 * The name of what measured the run, shown by the reports. Empty to show none.
+	 */
+	string function getProviderName(){
+		return "";
+	}
+
+	/**
 	 * Implement me: is this provider able to capture coverage on the current engine?
 	 *
 	 * @return true if available, false if not
@@ -135,6 +142,122 @@ component accessors=true {
 	}
 
 	/**
+	 * Implement me (optional): can this provider tell which branches of a file ran?
+	 *
+	 * Providers that answer true must also implement {@link #getBranchDecisions()}. The
+	 * default is false: the coverage data then carries no branch figures and the reports
+	 * show line coverage only.
+	 *
+	 * @return true if branch coverage is available, false if not
+	 */
+	boolean function supportsBranchCoverage(){
+		return false;
+	}
+
+	/**
+	 * Implement me (optional): return the decisions of a single file and how often each of
+	 * their arms ran. I am only called when {@link #supportsBranchCoverage()} is true.
+	 *
+	 * A decision is an if, a switch, a loop or a catch. Each one is a struct of
+	 * <ul>
+	 *   <li><code>kind</code>: "if", "switch", "loop" or "catch"</li>
+	 *   <li><code>line</code>: the 1-based line of the decision</li>
+	 *   <li><code>arms</code>: an array of <code>{ label, hits, measurable }</code>. An arm that is not
+	 *       measurable (an empty arm, for one) is left out of the figures.</li>
+	 * </ul>
+	 *
+	 * @filePath the absolute path to the file to gather branch coverage for
+	 *
+	 * @return array of decisions
+	 */
+	array function getBranchDecisions( required string filePath ){
+		return [];
+	}
+
+	/**
+	 * What a provider could not measure, by file path: an array of { line, reason } for each file that has something. The reports
+	 * show it, so that a line left out is not mistaken for a line that ran. Providers that know what they leave out override me.
+	 *
+	 * @return struct of filePath -> array of { line, reason }
+	 */
+	struct function getBranchesNotMeasured(){
+		return {};
+	}
+
+	/**
+	 * The lines where only some of the statements ran, by file path: an array of { line, statements, notRun } for each file that has some.
+	 * A line that holds more than one statement (a one-line closure whose body never ran) counts as covered when its first statement ran;
+	 * this says that part of it did not. Providers that can tell override me.
+	 *
+	 * @return struct of filePath -> array of { line, statements, notRun }
+	 */
+	struct function getPartialLines(){
+		return {};
+	}
+
+	/**
+	 * How the branches were analysed, for the reports to show where a figure comes from (a bug report that says "branch analysis:
+	 * java, Lucee 8.0.0.310" explains why the figures differ). Keys when known: provider, analysis, lucee, version, expressions,
+	 * expressionsReason, limits, offsetUnit ("utf16", or "codepoint" for a provider whose span columns count code points). An empty struct when the provider has nothing to say.
+	 *
+	 * @return struct
+	 */
+	struct function getAnalysisInfo(){
+		return {};
+	}
+
+	/**
+	 * Group the arms of the decisions of a file by the line of their decision.
+	 *
+	 * The result is an ordered struct keyed by line number, each value a struct of
+	 * <code>total</code> (measurable arms), <code>covered</code> (arms that ran) and
+	 * <code>arms</code>, an array of <code>{ kind, label, hits }</code> in source order, and
+	 * <code>decisions</code>, the same arms kept apart per decision: <code>{ kind, reached, arms : [ { label, hits } ], spans }</code>
+	 * (<code>reached</code> is -1 when the provider cannot tell). <code>spans</code> are the parts of the source a decision inside
+	 * an expression tells about, each <code>{ from : { line, column }, to : { line, column }, hits }</code> (1-based columns, the end
+	 * exclusive): how often that operand or result was evaluated. The code browser underlines them.
+	 * Reports read their branch figures from here.
+	 *
+	 * @decisions the decisions of a file, see {@link #getBranchDecisions()}
+	 */
+	struct function groupBranchesByLine( required array decisions ){
+		var branchData = structNew( "ordered" );
+
+		for ( var decision in arguments.decisions ) {
+			var line    = toString( decision.line );
+			var current = {};
+
+			for ( var arm in decision.arms ) {
+				if ( !arm.measurable ) {
+					continue;
+				}
+				if ( !structKeyExists( branchData, line ) ) {
+					branchData[ line ] = { total : 0, covered : 0, arms : [], decisions : [] };
+				}
+				var entry = branchData[ line ];
+				// One record per decision, so a line with several of them (a ternary inside an if) keeps them apart
+				if ( structIsEmpty( current ) ) {
+					current = {
+						kind    : decision.kind,
+						reached : structKeyExists( decision, "reached" ) ? decision.reached : -1,
+						arms    : [],
+						spans   : decision.spans ?: []
+					};
+					arrayAppend( entry.decisions, current );
+				}
+				arrayAppend( current.arms, { label : arm.label, hits : arm.hits } );
+				entry.total++;
+				if ( arm.hits > 0 ) {
+					entry.covered++;
+				}
+				arrayAppend( entry.arms, { kind : decision.kind, label : arm.label, hits : arm.hits } );
+			}
+		}
+
+		return branchData;
+	}
+
+	/**
 	 *
 	 * @pathToCapture The full path to a folder of code.  Searched recursively
 	 * @whitelist     Comma-delimited list or array of file paths to include
@@ -165,9 +288,11 @@ component accessors=true {
 
 		// start data structure
 		var qryData = queryNew(
-			"filePath,relativeFilePath,filePathHash,numLines,numCoveredLines,numExecutableLines,percCoverage,lineData,compileError",
-			"varchar,varchar,varchar,integer,integer,integer,decimal,object,varchar"
+			"filePath,relativeFilePath,filePathHash,numLines,numCoveredLines,numExecutableLines,percCoverage,lineData,compileError,numBranches,numCoveredBranches,branchData",
+			"varchar,varchar,varchar,integer,integer,integer,decimal,object,varchar,integer,integer,object"
 		);
+
+		var branchesAvailable = supportsBranchCoverage();
 
 		for ( var theFile in fileList ) {
 			theFile = theFile.replace( "\", "/", "all" );
@@ -204,7 +329,10 @@ component accessors=true {
 				percCoverage       : 0,
 				filePathHash       : hash( theFile ),
 				// The error message when the file could not be compiled, empty otherwise
-				compileError       : ""
+				compileError       : "",
+				// Branch figures, 0 when the provider cannot tell
+				numBranches        : 0,
+				numCoveredBranches : 0
 			};
 			// Add this to query later
 			var lineData = createObject( "java", "java.util.LinkedHashMap" ).init();
@@ -283,6 +411,23 @@ component accessors=true {
 				}
 			}
 
+			// Branch coverage, when the provider has it. A file that did not compile has no branches to report.
+			var branchData = structNew( "ordered" );
+			if ( branchesAvailable && !noDataForFile && !len( strFiledata.compileError ) ) {
+				branchData = groupBranchesByLine( getBranchDecisions( theFile ) );
+				for ( var branchLine in branchData ) {
+					strFiledata.numBranches += branchData[ branchLine ].total;
+					strFiledata.numCoveredBranches += branchData[ branchLine ].covered;
+					// The reports attach branches to lines, so a line that holds a decision is one of the lines
+					if ( !structKeyExists( lineData, javacast( "int", branchLine ) ) ) {
+						var ran                                   = branchData[ branchLine ].covered > 0 ? 1 : 0;
+						lineData[ javacast( "int", branchLine ) ] = ran;
+						strFiledata.numExecutableLines++;
+						strFiledata.numCoveredLines += ran;
+					}
+				}
+			}
+
 			if ( len( strFiledata.compileError ) ) {
 				// A file we could not compile is never covered, even when it has no lines to count
 				strFiledata.percCoverage = 0;
@@ -293,7 +438,8 @@ component accessors=true {
 				strFiledata.percCoverage = 1;
 			}
 			queryAddRow( qryData, strFiledata );
-			qryData[ "lineData" ][ qryData.recordCount ] = lineData;
+			qryData[ "lineData" ][ qryData.recordCount ]   = lineData;
+			qryData[ "branchData" ][ qryData.recordCount ] = branchData;
 		}
 
 		// Return the data

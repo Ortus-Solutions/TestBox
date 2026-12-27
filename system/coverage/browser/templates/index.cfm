@@ -5,6 +5,11 @@
 	tone   = percentToTone( total )
 	good   = variables.coverageTresholds.good
 	bad    = variables.coverageTresholds.bad
+	hasBranches = stats.hasBranchCoverage ?: false
+	analysisText = analysisLine( variables.analysis.info ?: {} )
+	analysisNote = analysisNotes( variables.analysis.info ?: {} )
+	leftOut      = notMeasuredFiles( qryCoverageData )
+	unmeasured   = qryCoverageData.recordCount - counts.good - counts.mid - counts.bad
 </cfscript>
 <cfoutput>
 <!DOCTYPE html>
@@ -29,6 +34,11 @@
 					<span class="text-body-secondary small tb-num">
 						#numberFormat( stats.totalCoveredLines )# of #numberFormat( stats.totalExecutableLines )# executable lines across #stats.numFiles# files
 					</span>
+					<cfif hasBranches>
+						<span class="text-body-secondary small tb-num">
+							&middot; #numberFormat( stats.totalCoveredBranches )# of #numberFormat( stats.totalBranches )# branches (#numberFormat( stats.percBranchCoverage * 100, "9.9" )#%)
+						</span>
+					</cfif>
 				</div>
 				<div class="progress-stacked cv-stack mb-3">
 					<div class="progress" style="width:#total#%"><div class="progress-bar cv-fill-#tone#"></div></div>
@@ -38,9 +48,36 @@
 					<span class="tb-chip tb-chip--plain"><span class="cv-dot cv-fill-good"></span> #counts.good# files at #good#%+</span>
 					<span class="tb-chip tb-chip--plain"><span class="cv-dot cv-fill-mid"></span> #counts.mid# files #bad# to #good#%</span>
 					<span class="tb-chip tb-chip--plain"><span class="cv-dot cv-fill-bad"></span> #counts.bad# files at #bad#% or below</span>
+					<cfif unmeasured><span class="tb-chip tb-chip--plain">#unmeasured# not measured</span></cfif>
 				</div>
 			</div>
 		</section>
+
+		<cfif len( analysisText ) OR arrayLen( leftOut ) OR arrayLen( analysisNote )>
+			<div class="cv-note small text-body-secondary mb-3">
+				<cfif len( analysisText )><div class="cv-analysis">#encodeForHtml( analysisText )#</div></cfif>
+				<cfif arrayLen( analysisNote )>
+					<details class="cv-analysis-notes">
+						<summary>How the figures are counted (#arrayLen( analysisNote )#)</summary>
+						<ul>
+							<cfloop array="#analysisNote#" item="note"><li>#encodeForHtml( note )#</li></cfloop>
+						</ul>
+					</details>
+				</cfif>
+				<cfif arrayLen( leftOut )>
+					<details class="cv-left-out">
+						<summary>Left out of the branch figures in #arrayLen( leftOut )# #arrayLen( leftOut ) == 1 ? "file" : "files"#</summary>
+						<ul>
+							<cfloop array="#leftOut#" item="left">
+								<li><a href="#encodeForHtml( left.file )#.html">#encodeForHtml( left.file )#</a>:
+									#encodeForHtml( notMeasuredText( left.entries ) )#
+								</li>
+							</cfloop>
+						</ul>
+					</details>
+				</cfif>
+			</div>
+		</cfif>
 
 		<div class="tb-toolbar d-flex flex-wrap align-items-center gap-2 mb-3">
 			<div class="tb-search">
@@ -70,10 +107,11 @@
 								<span class="text-body-secondary small ms-1">#arrayLen( group.files )# #arrayLen( group.files ) == 1 ? "file" : "files"#</span>
 							</td>
 							<td class="text-end cv-num">#numberFormat( group.covered )# / #numberFormat( group.valid )#</td>
-							<td class="cv-pct cv-#group.tone#">#numberFormat( group.percent, "9.9" )#%</td>
+							<cfif hasBranches><td class="text-end cv-num" title="Branches">#numberFormat( group.branchCovered )# / #numberFormat( group.branchValid )# br.</td></cfif>
+							<td class="cv-pct cv-#group.tone#">#group.measured ? numberFormat( group.percent, "9.9" ) & "%" : "not measured"#</td>
 						</tr>
 						<cfloop array="#group.files#" item="file">
-							<cfset fileTone = percentToTone( file.percent )>
+							<cfset fileTone = file.measured ? percentToTone( file.percent ) : "none">
 							<tr class="cv-file" data-name="#encodeForHtml( lCase( file.path ) )#" data-tone="#fileTone#">
 								<td class="cv-name">
 									<a href="#encodeForHtml( file.path )#.html">#encodeForHtml( file.name )#</a>
@@ -82,10 +120,11 @@
 									</cfif>
 								</td>
 								<td class="cv-barcell">
-									<div class="progress cv-bar"><div class="progress-bar cv-fill-#fileTone#" style="width:#numberFormat( file.percent, "9.9" )#%"></div></div>
+									<cfif file.measured><div class="progress cv-bar"><div class="progress-bar cv-fill-#fileTone#" style="width:#numberFormat( file.percent, "9.9" )#%"></div></div></cfif>
 								</td>
 								<td class="text-end cv-num">#numberFormat( file.covered )# / #numberFormat( file.valid )#</td>
-								<td class="cv-pct cv-#fileTone#">#numberFormat( file.percent, "9.9" )#%</td>
+								<cfif hasBranches><td class="text-end cv-num" title="Branches">#file.branchValid ? "#numberFormat( file.branchCovered )# / #numberFormat( file.branchValid )# br." : ""#</td></cfif>
+								<td class="cv-pct cv-#fileTone#">#file.measured ? numberFormat( file.percent, "9.9" ) & "%" : "not measured"#</td>
 							</tr>
 						</cfloop>
 					</tbody>

@@ -41,11 +41,11 @@ component accessors=true {
 	 * Create the folder of a file path, with its parents, when it does not exist yet
 	 */
 	private function makeFolder( required string filePath ){
-		directoryCreate(
-			getDirectoryFromPath( arguments.filePath ),
-			true,
-			true
-		);
+		// One argument only: Adobe 2023 takes no more. The parents are created too.
+		var folder = getDirectoryFromPath( arguments.filePath );
+		if ( len( folder ) && !directoryExists( folder ) ) {
+			directoryCreate( folder );
+		}
 	}
 
 	/**
@@ -55,6 +55,27 @@ component accessors=true {
 		var lines    = sortedLines( arguments.row.lineData );
 		var linesHit = 0;
 		var record   = [ "TN:", "SF:#arguments.row.filePath#" ];
+
+		// Branches come first, as lcov writes them: one BRDA per arm, then the totals
+		if ( structKeyExists( arguments.row, "branchData" ) && !isNull( arguments.row.branchData ) ) {
+			var branchesFound = 0;
+			var branchesHit   = 0;
+			for ( var branchLine in sortedBranchLines( arguments.row.branchData ) ) {
+				var branchNumber = 0;
+				for ( var arm in arguments.row.branchData[ branchLine ].arms ) {
+					arrayAppend( record, "BRDA:#branchLine#,0,#branchNumber#,#arm.hits#" );
+					branchesFound++;
+					branchNumber++;
+					if ( arm.hits > 0 ) {
+						branchesHit++;
+					}
+				}
+			}
+			if ( branchesFound ) {
+				arrayAppend( record, "BRF:#branchesFound#" );
+				arrayAppend( record, "BRH:#branchesHit#" );
+			}
+		}
 
 		for ( var entry in lines ) {
 			arrayAppend( record, "DA:#entry.line#,#entry.hits#" );
@@ -68,6 +89,15 @@ component accessors=true {
 		arrayAppend( record, "end_of_record" );
 
 		return record;
+	}
+
+	/**
+	 * The line numbers that hold branches, in line order
+	 */
+	private array function sortedBranchLines( required struct branchData ){
+		var branchLines = structKeyArray( arguments.branchData );
+		arraySort( branchLines, "numeric" );
+		return branchLines;
 	}
 
 	/**
