@@ -26,7 +26,7 @@
 		<div class="min-w-0">
 			<h2 id="tb-coverage-title" class="h6 mb-1 d-flex align-items-center gap-2">
 				<svg class="tb-icon" aria-hidden="true"><use href="##i-graph-up-arrow"/></svg> Code coverage
-				<span class="badge text-bg-secondary fw-normal">BoxLang code profiler</span>
+				<cfif len( local.data.provider ?: "" )><span class="badge text-bg-secondary fw-normal">#encodeForHtml( local.data.provider )#</span></cfif>
 			</h2>
 			<div class="progress-stacked cv-stack mb-2">
 				<div class="progress" style="width:#local.percent#%"><div class="progress-bar cv-fill-#local.tone#"></div></div>

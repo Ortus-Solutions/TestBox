@@ -9,6 +9,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- The new coverage option `generator` is the class path of the `CoverageGenerator` to use, instead of the one TestBox detects. It lets a project plug in its own coverage provider, which is built with the coverage options. The reports name what measured the run through the provider's `getProviderName()`.
+- A coverage provider for Lucee that reads the [lucee-coverage](https://github.com/xdecock/lucee-coverage) line recorder (`CoverageGeneratorLuceeCoverage`), loaded as a `-javaagent` or as an OSGi bundle, an alternative to FusionReactor. It needs lucee-coverage 2.0.0 or later. It is detected on Lucee when the recorder is loaded and FusionReactor is not, or selected with the `generator` option.
+
+### Fixed
+
+- The coverage browser no longer fails on Lucee (6 and 7) with `No matching function [CHAR] found`: the page template uses `chr()`.
+- The coverage browser no longer shows the source of another file on a page when it is generated on Lucee: the pages are rendered in parallel and the page template kept its variables in the component's `variables` scope, where the threads shared them. The template now keeps them in its own `local` scope.
+- On Adobe ColdFusion, the page of a file no longer takes the colour of the total coverage instead of its own.
+
 ## [7.3.1] - 2026-12-23
 
 ## [7.3.1] - 2026-12-23

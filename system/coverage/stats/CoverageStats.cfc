@@ -27,10 +27,13 @@ component accessors=true {
 			qryFilesBestCoverage  : ""
 		};
 
+		// A provider of its own may not report compile errors
+		var errorColumn = listFindNoCase( qryCoverageData.columnList, "compileError" ) ? "compileError" : "'' AS compileError";
+
 		// Remove the lineData column so it doesn't confuse the QofQ engine.
 		var qryData = queryExecute(
 			"
-			SELECT filePath, relativeFilePath, filePathHash, numLines, numCoveredLines, numExecutableLines, percCoverage, compileError
+			SELECT filePath, relativeFilePath, filePathHash, numLines, numCoveredLines, numExecutableLines, percCoverage, #errorColumn#
 			FROM qryCoverageData
 			",
 			{},

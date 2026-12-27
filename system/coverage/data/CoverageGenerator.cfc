@@ -42,6 +42,13 @@ component accessors=true {
 	}
 
 	/**
+	 * The name of what measured the run, shown by the reports. Empty to show none.
+	 */
+	string function getProviderName(){
+		return "";
+	}
+
+	/**
 	 * Implement me: is this provider able to capture coverage on the current engine?
 	 *
 	 * @return true if available, false if not
