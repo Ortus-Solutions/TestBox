@@ -219,6 +219,70 @@ component extends="testbox.system.BaseSpec" {
 					variables.lineOnly[ "lineData" ][ 1 ] = lineData;
 				} );
 
+				it( "writes the branch rates and the conditions of a line to the Cobertura file", function(){
+					var doc = xmlParse(
+						new system.coverage.cobertura.Cobertura().generateXML( variables.coverage )
+					);
+
+					expect( doc.coverage.XMLAttributes[ "branches-valid" ] ).toBe( 3 );
+					expect( doc.coverage.XMLAttributes[ "branches-covered" ] ).toBe( 1 );
+					expect( doc.coverage.XMLAttributes[ "branch-rate" ] ).toBe( 0.3333 );
+
+					var line = xmlSearch( doc, "//class/lines/line[@number='3']" )[ 1 ];
+					expect( line.XMLAttributes[ "branch" ] ).toBe( "true" );
+					expect( line.XMLAttributes[ "condition-coverage" ] ).toBe( "33% (1/3)" );
+					expect( arrayLen( line.conditions.XMLChildren ) ).toBe( 3 );
+					expect( line.conditions.XMLChildren[ 1 ].XMLAttributes[ "coverage" ] ).toBe( "100%" );
+					expect( line.conditions.XMLChildren[ 2 ].XMLAttributes[ "coverage" ] ).toBe( "0%" );
+					expect( xmlSearch( doc, "//class/lines/line[@number='5']" )[ 1 ].XMLAttributes[ "branch" ] ).toBe( "false" );
+				} );
+
+				it( "keeps the Cobertura branch figures at zero when the data has none", function(){
+					var doc = xmlParse(
+						new system.coverage.cobertura.Cobertura().generateXML( variables.lineOnly )
+					);
+
+					expect( doc.coverage.XMLAttributes[ "branches-valid" ] ).toBe( 0 );
+					expect( doc.coverage.XMLAttributes[ "branch-rate" ] ).toBe( 0 );
+				} );
+
+				it( "writes BRDA records and the branch totals to the LCOV file", function(){
+					var lines = listToArray(
+						new system.coverage.lcov.Lcov().generate( variables.coverage ),
+						chr( 10 )
+					);
+
+					expect( lines ).toInclude( "BRDA:3,0,0,2" );
+					expect( lines ).toInclude( "BRDA:3,0,1,0" );
+					expect( lines ).toInclude( "BRDA:3,0,2,0" );
+					expect( lines ).toInclude( "BRF:3" );
+					expect( lines ).toInclude( "BRH:1" );
+					expect( lines ).toInclude( "DA:3,2" );
+				} );
+
+				it( "writes no branch records to the LCOV file when the data has none", function(){
+					var lcov = new system.coverage.lcov.Lcov().generate( variables.lineOnly );
+
+					expect( lcov ).notToInclude( "BRDA" );
+					expect( lcov ).notToInclude( "BRF" );
+				} );
+
+				it( "writes the branches of a line to the SonarQube file", function(){
+					var doc = xmlParse(
+						new system.coverage.sonarQube.SonarQube().generateXML( variables.coverage )
+					);
+					var line = xmlSearch( doc, "//lineToCover[@lineNumber='3']" )[ 1 ];
+
+					expect( line.XMLAttributes[ "branchesToCover" ] ).toBe( 3 );
+					expect( line.XMLAttributes[ "coveredBranches" ] ).toBe( 1 );
+					expect(
+						structKeyExists(
+							xmlSearch( doc, "//lineToCover[@lineNumber='5']" )[ 1 ].XMLAttributes,
+							"branchesToCover"
+						)
+					).toBeFalse();
+				} );
+
 				it( "adds the branch totals to the stats", function(){
 					var stats = new system.coverage.stats.CoverageStats().generateStats( variables.coverage );
 

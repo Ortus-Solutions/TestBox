@@ -11,6 +11,9 @@
 </cfif>
 <cfif results.getCoverageEnabled()>
 * '''Coverage:''' #numberFormat( results.getCoverageData().stats.percTotalCoverage*100, '9.9' )#%
+<cfif structKeyExists( results.getCoverageData().stats, "hasBranchCoverage" ) AND results.getCoverageData().stats.hasBranchCoverage>
+* '''Branch coverage:''' #numberFormat( results.getCoverageData().stats.percBranchCoverage*100, '9.9' )#%
+</cfif>
 </cfif>
 
 #chr(10)#
