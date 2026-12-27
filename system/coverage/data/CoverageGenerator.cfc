@@ -175,6 +175,38 @@ component accessors=true {
 	}
 
 	/**
+	 * What a provider could not measure, by file path: an array of { line, reason } for each file that has something. The reports
+	 * show it, so that a line left out is not mistaken for a line that ran. Providers that know what they leave out override me.
+	 *
+	 * @return struct of filePath -> array of { line, reason }
+	 */
+	struct function getBranchesNotMeasured(){
+		return {};
+	}
+
+	/**
+	 * The lines where only some of the statements ran, by file path: an array of { line, statements, notRun } for each file that has some.
+	 * A line that holds more than one statement (a one-line closure whose body never ran) counts as covered when its first statement ran;
+	 * this says that part of it did not. Providers that can tell override me.
+	 *
+	 * @return struct of filePath -> array of { line, statements, notRun }
+	 */
+	struct function getPartialLines(){
+		return {};
+	}
+
+	/**
+	 * How the branches were analysed, for the reports to show where a figure comes from (a bug report that says "branch analysis:
+	 * java, Lucee 8.0.0.310" explains why the figures differ). Keys when known: provider, analysis, lucee, version, expressions,
+	 * expressionsReason, limits, offsetUnit ("utf16", or "codepoint" for a provider whose span columns count code points). An empty struct when the provider has nothing to say.
+	 *
+	 * @return struct
+	 */
+	struct function getAnalysisInfo(){
+		return {};
+	}
+
+	/**
 	 * Group the arms of the decisions of a file by the line of their decision.
 	 *
 	 * The result is an ordered struct keyed by line number, each value a struct of

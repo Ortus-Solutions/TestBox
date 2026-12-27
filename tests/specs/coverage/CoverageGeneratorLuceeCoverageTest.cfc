@@ -5,7 +5,14 @@
 component extends="testbox.system.BaseSpec" {
 
 	function run(){
-		var available = new system.coverage.data.CoverageGeneratorLuceeCoverage().isProviderAvailable();
+		var available      = new system.coverage.data.CoverageGeneratorLuceeCoverage().isProviderAvailable();
+		// Branches come from the lucee-coverage analysis, its cfml folder mapped as /luceecoverage
+		var analysisMapped = false;
+		try {
+			createObject( "component", "luceecoverage.Coverage" );
+			analysisMapped = true;
+		} catch ( any e ) {
+		}
 
 		// The specs that start and stop the recorder would wipe a capture that is running, this run's own for example
 		var capturing = available && isRecording();
@@ -84,7 +91,33 @@ component extends="testbox.system.BaseSpec" {
 			);
 
 			it(
-				title = "finds nothing to cover only in a page the recorder instrumented",
+				title = "tells a file with nothing to cover, or left out, from one that never ran",
+				body  = function(){
+					var model = prepareMock( new system.coverage.data.CoverageGeneratorLuceeCoverage() );
+					model.$property(
+						propertyName  = "analyser",
+						propertyScope = "variables",
+						mock          = createStub()
+					);
+					model.$property(
+						propertyName  = "notMeasured",
+						propertyScope = "variables",
+						mock          = {
+							"/src/Empty.cfc" : [],
+							"/src/Old.cfc"   : [ { line : 1, reason : "stale-source" } ],
+							"/src/Late.cfc"  : [ { line : 1, reason : "not-instrumented" } ]
+						}
+					);
+
+					expect( model.hasExecutableCode( "/src/Empty.cfc" ) ).toBeFalse();
+					expect( model.hasExecutableCode( "/src/Old.cfc" ) ).toBeFalse();
+					expect( model.hasExecutableCode( "/src/Late.cfc" ) ).toBeTrue();
+				},
+				skip = !server.keyExists( "lucee" )
+			);
+
+			it(
+				title = "without the analysis, finds nothing to cover only in a page the recorder instrumented",
 				body  = function(){
 					var model    = prepareMock( new system.coverage.data.CoverageGeneratorLuceeCoverage() );
 					var recorder = createStub().$( "fileHits", { instrumented : true, lines : {} } );
@@ -117,6 +150,85 @@ component extends="testbox.system.BaseSpec" {
 					expect( model.hasExecutableCode( resources & "EmptyFunctions.cfc" ) ).toBeFalse();
 					expect( model.hasExecutableCode( resources & "OptionsGenerator.cfc" ) ).toBeTrue();
 					expect( model.hasExecutableCode( resources & "LuceeCoverage.cfm" ) ).toBeTrue();
+				},
+				skip = !server.keyExists( "lucee" )
+			);
+
+			it(
+				title = "says why the analysis could not be used",
+				body  = function(){
+					var model = prepareMock( new system.coverage.data.CoverageGeneratorLuceeCoverage() );
+					model.$property(
+						propertyName  = "analyserFailure",
+						propertyScope = "variables",
+						mock          = "it broke"
+					);
+
+					expect( model.getAnalysisInfo().expressionsReason ).toBe( "it broke" );
+				},
+				skip = !server.keyExists( "lucee" )
+			);
+
+			it(
+				title = "gives the analysis the real folder behind a symbolic link",
+				body  = function(){
+					var folder = getTempDirectory() & createUUID();
+					createObject( "java", "java.io.File" ).init( folder & "/releases/42" ).mkdirs()
+					var Paths = createObject( "java", "java.nio.file.Paths" );
+					createObject( "java", "java.nio.file.Files" ).createSymbolicLink(
+						Paths.get( folder & "/app", [] ),
+						Paths.get( folder & "/releases/42", [] ),
+						[]
+					);
+
+					var model = prepareMock( new system.coverage.data.CoverageGeneratorLuceeCoverage() );
+					makePublic( model, "sourceFolder" );
+					var sources = model.sourceFolder( folder & "/app" );
+
+					expect( sources.source ).toBe( "42" );
+					expect( sources.root ).toEndWith( "/releases/" );
+				},
+				skip = !server.keyExists( "lucee" )
+			);
+
+			it(
+				title = "takes the lines of the recorder, without branches, for a page the analysis refuses but Lucee loads",
+				body  = function(){
+					var model    = prepareMock( new system.coverage.data.CoverageGeneratorLuceeCoverage() );
+					var fixture  = expandPath( "/tests/resources/coverage/LuceeCoverage.cfm" );
+					var analyser = createStub().$(
+						"getBranchesNotMeasured",
+						[ { line : 1, reason : "compile-error" } ]
+					);
+					analyser
+						.$( "lines" )
+						.$throws( type = "lucee.coverage.page", message = "outside of the source folder" );
+					model.$property(
+						propertyName  = "analyser",
+						propertyScope = "variables",
+						mock          = analyser
+					);
+					model.$property(
+						propertyName  = "templateCompiler",
+						propertyScope = "variables",
+						mock          = new system.coverage.data.TemplateCompiler_Lucee()
+					);
+					model.$property(
+						propertyName  = "PageSourceImpl",
+						propertyScope = "variables",
+						mock          = createObject( "java", "lucee.runtime.PageSourceImpl" )
+					);
+					model.$property(
+						propertyName  = "recorder",
+						propertyScope = "variables",
+						mock          = createStub().$( "fileHits", { instrumented : true, lines : { "3" : 2 } } )
+					);
+
+					var lines = model.getLineMetricsMap( fixture );
+
+					expect( lines[ 3 ] ).toBe( 2 );
+					expect( model.getBranchesNotMeasured()[ fixture ][ 1 ].reason ).toBe( "analysis-refused" );
+					expect( model.getBranchDecisions( fixture ) ).toBeEmpty();
 				},
 				skip = !server.keyExists( "lucee" )
 			);
@@ -187,6 +299,30 @@ component extends="testbox.system.BaseSpec" {
 					expect( recorder.$count( "stop" ) ).toBe( 0 );
 				},
 				skip = !server.keyExists( "lucee" )
+			);
+
+			it(
+				title = "reports which arm of a decision ran",
+				body  = function(){
+					var model   = new system.coverage.data.CoverageGeneratorLuceeCoverage();
+					var fixture = expandPath( "/tests/resources/coverage/LuceeCoverage.cfm" );
+					model.isProviderAvailable();
+
+					model.beginCapture();
+					include "/tests/resources/coverage/LuceeCoverage.cfm";
+					model.endCapture( true );
+					// The analysis is built for a folder when the data is generated
+					model.generateData( expandPath( "/tests/resources/coverage" ) );
+					var decisions = model.getBranchDecisions( fixture );
+					model.endCapture();
+
+					expect( model.supportsBranchCoverage() ).toBeTrue();
+					expect( decisions ).toHaveLength( 1 );
+					expect( decisions[ 1 ].kind ).toBe( "if" );
+					expect( decisions[ 1 ].arms[ 1 ].hits ).toBeGT( 0, "the then arm ran" );
+					expect( decisions[ 1 ].arms[ 2 ].hits ).toBe( 0, "the else arm did not run" );
+				},
+				skip = !available || !analysisMapped
 			);
 		} );
 	}

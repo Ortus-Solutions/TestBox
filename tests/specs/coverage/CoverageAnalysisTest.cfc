@@ -1,0 +1,502 @@
+/**
+ * This tests what a coverage provider tells about its analysis (what it could not measure, how the branches were analysed),
+ * the lucee-coverage provider that asks the lucee-coverage analysis for its lines and branches, how the code browser shows it,
+ * and a check of the shape of the decisions a provider answers (the contract with lucee-coverage).
+ */
+component extends="testbox.system.BaseSpec" {
+
+	function run(){
+		var isLucee   = server.keyExists( "lucee" );
+		var available = isLucee && new system.coverage.data.CoverageGeneratorLuceeCoverage().isProviderAvailable();
+
+		describe( "A coverage provider", function(){
+			it( "tells nothing about its analysis unless it knows", function(){
+				var model = new system.coverage.data.CoverageGenerator();
+
+				expect( model.getBranchesNotMeasured() ).toBeEmpty();
+				expect( model.getAnalysisInfo() ).toBeEmpty();
+				expect( model.getPartialLines() ).toBeEmpty();
+			} );
+		} );
+
+		describe( "CoverageGeneratorLuceeCoverage with the lucee-coverage analysis", function(){
+			beforeEach( function(){
+				variables.model    = new system.coverage.data.CoverageGeneratorLuceeCoverage();
+				variables.analyser = createStub()
+					.$( "lines", { "3" : 2, "5" : 0 } )
+					.$(
+						"branches",
+						[
+							{
+								kind    : "if",
+								line    : 3,
+								reached : 2,
+								arms    : [
+									{ label : "then", hits : 2, measurable : true },
+									{ label : "else", hits : 0, measurable : true }
+								],
+								spans : []
+							}
+						]
+					)
+					.$( "getBranchesNotMeasured", [ { line : 9, reason : "jump-count-mismatch" } ] )
+					.$(
+						"partialLines",
+						[
+							{
+								line       : 3,
+								reason     : "statements-not-run",
+								statements : 2,
+								notRun     : 1
+							}
+						]
+					);
+				prepareMock( variables.model );
+				variables.model.$property(
+					propertyName  = "analyser",
+					propertyScope = "variables",
+					mock          = variables.analyser
+				);
+				variables.model.$property(
+					propertyName  = "capabilities",
+					propertyScope = "variables",
+					mock          = {
+						branches          : true,
+						partialLines      : true,
+						expressions       : true,
+						analysis          : "java",
+						lucee             : "8.0.0.310",
+						version           : "1.2.3",
+						expressionsReason : "",
+						limits            : []
+					}
+				);
+			} );
+
+			it(
+				title = "answers the lines from the analysis, as the integers the base class reads",
+				body  = function(){
+					var lines = model.getLineMetricsMap( "/src/Calc.cfc" );
+
+					expect( lines ).toHaveLength( 2 );
+					expect( lines[ javacast( "int", 3 ) ] ).toBe( 2 );
+					expect( lines[ javacast( "int", 5 ) ] ).toBe( 0 );
+					expect( analyser.$callLog().lines[ 1 ][ 1 ] ).toBe( "/src/Calc.cfc" );
+				},
+				skip = !isLucee
+			);
+
+			it(
+				title = "answers the decisions from the analysis",
+				body  = function(){
+					var decisions = model.getBranchDecisions( "/src/Calc.cfc" );
+
+					expect( decisions ).toHaveLength( 1 );
+					expect( decisions[ 1 ].kind ).toBe( "if" );
+					expect( decisions[ 1 ].arms[ 2 ].hits ).toBe( 0 );
+				},
+				skip = !isLucee
+			);
+
+			it(
+				title = "keeps what the analysis could not measure, by file",
+				body  = function(){
+					model.getLineMetricsMap( "/src/Calc.cfc" );
+
+					expect( model.getBranchesNotMeasured() ).toHaveKey( "/src/Calc.cfc" );
+					expect( model.getBranchesNotMeasured()[ "/src/Calc.cfc" ] ).toBe( [ { line : 9, reason : "jump-count-mismatch" } ] );
+				},
+				skip = !isLucee
+			);
+
+			it(
+				title = "keeps the lines where only some of the statements ran, by file",
+				body  = function(){
+					model.getLineMetricsMap( "/src/Calc.cfc" );
+
+					expect( model.getPartialLines() ).toHaveKey( "/src/Calc.cfc" );
+					expect( model.getPartialLines()[ "/src/Calc.cfc" ][ 1 ].notRun ).toBe( 1 );
+				},
+				skip = !isLucee
+			);
+
+			it(
+				title = "asks for no partial lines of an agent that does not know them",
+				body  = function(){
+					model.$property(
+						propertyName  = "capabilities",
+						propertyScope = "variables",
+						mock          = { branches : true }
+					);
+					model.getLineMetricsMap( "/src/Calc.cfc" );
+
+					expect( model.getPartialLines() ).toBeEmpty();
+					expect( analyser.$callLog().partialLines ).toBeEmpty();
+				},
+				skip = !isLucee
+			);
+
+			it(
+				title = "treats a page the analysis cannot read as having no lines",
+				body  = function(){
+					var broken = createStub().$(
+						method         = "lines",
+						throwException = true,
+						throwType      = "lucee.coverage.page",
+						throwMessage   = "does not compile"
+					);
+					model.$property(
+						propertyName  = "analyser",
+						propertyScope = "variables",
+						mock          = broken
+					);
+
+					expect( model.getLineMetricsMap( "/src/Broken.cfc" ) ).toBeEmpty();
+				},
+				skip = !isLucee
+			);
+
+			it(
+				title = "leaves a file out as a whole, with the reason the analysis gives, when it has no lines for it",
+				body  = function(){
+					var stale = createStub()
+						.$(
+							method         = "lines",
+							throwException = true,
+							throwType      = "lucee.coverage.page",
+							throwMessage   = "source changed"
+						)
+						.$( "getBranchesNotMeasured", [ { line : 1, reason : "stale-source" } ] );
+					model.$property(
+						propertyName  = "analyser",
+						propertyScope = "variables",
+						mock          = stale
+					);
+
+					model.getLineMetricsMap( "/src/Stale.cfc" );
+
+					expect( model.getBranchesNotMeasured()[ "/src/Stale.cfc" ] ).toBe( [ { line : 1, reason : "stale-source" } ] );
+				},
+				skip = !isLucee
+			);
+
+			it(
+				title = "says the page is unavailable when the analysis gives no reason, or cannot answer, for a file it has no lines for",
+				body  = function(){
+					var silent = createStub()
+						.$(
+							method         = "lines",
+							throwException = true,
+							throwType      = "lucee.coverage.page",
+							throwMessage   = "unknown"
+						)
+						.$( "getBranchesNotMeasured", [] );
+					var failing = createStub()
+						.$(
+							method         = "lines",
+							throwException = true,
+							throwType      = "lucee.coverage.page",
+							throwMessage   = "unknown"
+						)
+						.$(
+							method         = "getBranchesNotMeasured",
+							throwException = true,
+							throwType      = "lucee.coverage.page",
+							throwMessage   = "unknown"
+						);
+
+					model.$property(
+						propertyName  = "analyser",
+						propertyScope = "variables",
+						mock          = silent
+					);
+					model.getLineMetricsMap( "/src/Silent.cfc" );
+					model.$property(
+						propertyName  = "analyser",
+						propertyScope = "variables",
+						mock          = failing
+					);
+					model.getLineMetricsMap( "/src/Failing.cfc" );
+
+					var left = model.getBranchesNotMeasured();
+					expect( left[ "/src/Silent.cfc" ] ).toBe( [ { line : 1, reason : "page-unavailable" } ] );
+					expect( left[ "/src/Failing.cfc" ] ).toBe( [ { line : 1, reason : "page-unavailable" } ] );
+				},
+				skip = !isLucee
+			);
+
+			it(
+				title = "says which analysis ran, from the capabilities",
+				body  = function(){
+					var info = model.getAnalysisInfo();
+
+					expect( info.provider ).toBe( "lucee-coverage" );
+					expect( info.analysis ).toBe( "java" );
+					expect( info.lucee ).toBe( "8.0.0.310" );
+					expect( info.version ).toBe( "1.2.3" );
+					expect( info.expressions ).toBeTrue();
+					expect( model.supportsBranchCoverage() ).toBeTrue();
+				},
+				skip = !isLucee
+			);
+
+			it(
+				title = "has line figures only, and says why, when the lucee-coverage analysis is not mapped",
+				body  = function(){
+					var plain = new system.coverage.data.CoverageGeneratorLuceeCoverage();
+					var info  = plain.getAnalysisInfo();
+
+					expect( plain.supportsBranchCoverage() ).toBeFalse();
+					expect( plain.getBranchDecisions( "/src/Calc.cfc" ) ).toBeEmpty();
+					expect( info.branches ).toBeFalse();
+					expect( info.expressionsReason ).toBe( "analysis-not-mapped" );
+				},
+				skip = !isLucee
+			);
+		} );
+
+		describe( "The decisions of a provider follow the contract", function(){
+			it( "accepts decisions that are well formed", function(){
+				expect( violations( validDecisions(), validSource() ) ).toBeEmpty();
+			} );
+
+			it( "refuses a decision of an unknown kind or without a line", function(){
+				var d = validDecisions();
+				d[ 1 ].kind = "maybe";
+				structDelete( d[ 1 ], "line" );
+
+				var found = violations( d, validSource() );
+
+				expect( found.toList() ).toInclude( "kind" );
+				expect( found.toList() ).toInclude( "line" );
+			} );
+
+			it( "refuses an arm without a label or with negative hits", function(){
+				var d = validDecisions();
+				d[ 1 ].arms[ 1 ].hits = -2;
+				structDelete( d[ 1 ].arms[ 2 ], "label" );
+
+				var found = violations( d, validSource() ).toList();
+
+				expect( found ).toInclude( "hits" );
+				expect( found ).toInclude( "label" );
+			} );
+
+			it( "refuses a span outside of the file, or an empty one", function(){
+				var d = validDecisions();
+				d[ 1 ].spans[ 1 ].to.line = 40;
+
+				expect( violations( d, validSource() ).toList() ).toInclude( "outside" );
+
+				d = validDecisions();
+				d[ 1 ].spans[ 1 ].to.column = d[ 1 ].spans[ 1 ].from.column;
+
+				expect( violations( d, validSource() ).toList() ).toInclude( "empty" );
+			} );
+
+			it( "refuses a span that starts or ends on a blank or in a comment", function(){
+				var d = validDecisions();
+				// the blank after "big" is now inside the span
+				d[ 1 ].spans[ 1 ].to.column = d[ 1 ].spans[ 1 ].to.column + 1;
+
+				expect( violations( d, validSource() ).toList() ).toInclude( "blank" );
+
+				d = validDecisions();
+				d[ 1 ].spans[ 2 ].to.column = 200;
+				var found = violations( d, validSource() ).toList();
+				expect( found ).toInclude( "outside" );
+
+				var commented = validDecisions();
+				commented[ 1 ].spans[ 2 ].from = { line : 2, column : 31 };
+				commented[ 1 ].spans[ 2 ].to = { line : 2, column : 33 };
+
+				expect( violations( commented, validSource() ).toList() ).toInclude( "comment" );
+			} );
+
+			it( "refuses spans of one decision that overlap", function(){
+				var d = validDecisions();
+				d[ 1 ].spans[ 2 ].from = { line : 2, column : 16 };
+
+				expect( violations( d, validSource() ).toList() ).toInclude( "overlap" );
+			} );
+
+			it(
+				title = "holds for what the lucee-coverage analysis answers for a file with expressions",
+				body  = function(){
+					var model   = new system.coverage.data.CoverageGeneratorLuceeCoverage();
+					var fixture = expandPath( "/tests/resources/coverage/LuceeExpressions.cfm" );
+					model.isProviderAvailable();
+
+					model.beginCapture();
+					include "/tests/resources/coverage/LuceeExpressions.cfm";
+					model.endCapture( true );
+					model.generateData( expandPath( "/tests/resources/coverage" ) );
+					var decisions = model.getBranchDecisions( fixture );
+					model.endCapture();
+
+					// Without the analysis (not mapped) there is nothing to check here
+					if ( !model.supportsBranchCoverage() ) {
+						return;
+					}
+
+					expect( decisions ).notToBeEmpty();
+					expect( violations( decisions, fileRead( fixture ) ) ).toBeEmpty();
+				},
+				skip = !available
+			);
+		} );
+	}
+
+	/**
+	 * The problems with decisions in the shape lucee-coverage's branches() answers (contract, "decision shape"): an array of the
+	 * problems found, empty when it is well formed. A span is checked against the source: inside of it, not empty, not ending on a
+	 * blank or a comment, and not overlapping another span of its decision.
+	 *
+	 * @decisions the decisions of one file
+	 * @source    the source of that file
+	 */
+	private array function violations( required array decisions, required string source ){
+		var found = [];
+		var lines = listToArray(
+			replace( arguments.source, chr( 13 ), "", "all" ),
+			chr( 10 ),
+			true
+		);
+		var kinds = "if,switch,loop,catch,and,or,ternary,elvis";
+
+		for ( var d in arguments.decisions ) {
+			if ( !structKeyExists( d, "kind" ) || !listFindNoCase( kinds, d.kind ) ) {
+				found.append( "unknown kind" );
+			}
+			if ( !structKeyExists( d, "line" ) || !isNumeric( d.line ?: "" ) || d.line < 1 ) {
+				found.append( "no line" );
+			}
+			for ( var arm in d.arms ?: [] ) {
+				if ( !len( arm.label ?: "" ) ) {
+					found.append( "arm without a label" );
+				}
+				if ( !structKeyExists( arm, "hits" ) || !isNumeric( arm.hits ) || arm.hits < 0 ) {
+					found.append( "arm with hits below 0" );
+				}
+			}
+			var taken = [];
+			for ( var span in d.spans ?: [] ) {
+				var f = span.from;
+				var t = span.to;
+				if (
+					f.line < 1 || t.line > arrayLen( lines ) || t.line < f.line ||
+					f.column < 1 || t.column > len( lines[ t.line ] ?: "" ) + 1
+				) {
+					found.append( "span outside of the file" );
+					continue;
+				}
+				if ( f.line == t.line && t.column <= f.column ) {
+					found.append( "empty span" );
+					continue;
+				}
+				var text = "";
+				if ( f.line == t.line ) {
+					text = mid( lines[ f.line ], f.column, t.column - f.column );
+				} else {
+					text = mid(
+						lines[ f.line ],
+						f.column,
+						len( lines[ f.line ] )
+					);
+					for ( var l = f.line + 1; l < t.line; l++ ) {
+						text &= chr( 10 ) & lines[ l ];
+					}
+					text &= chr( 10 ) & left( lines[ t.line ], t.column - 1 );
+				}
+				if ( reFind( "^\s|\s$", text ) ) {
+					found.append( "span starts or ends on a blank" );
+				}
+				if ( reFind( "(//[^" & chr( 10 ) & "]*|/\*.*\*/)$", text ) ) {
+					found.append( "span ends with a comment" );
+				}
+				var key = {
+					from : f.line * 100000 + f.column,
+					to   : t.line * 100000 + t.column
+				};
+				for ( var other in taken ) {
+					var nested = ( key.from >= other.from && key.to <= other.to ) || (
+						other.from >= key.from && other.to <= key.to
+					);
+					if ( !nested && key.from < other.to && other.from < key.to ) {
+						found.append( "spans overlap" );
+					}
+				}
+				taken.append( key );
+			}
+		}
+		return found;
+	}
+
+	private string function validSource(){
+		return "a = 3;" & chr( 10 ) & "	b = a > 2 ? ""big"" : ""small""; // a ternary" & chr( 10 ) & "c = 1";
+	}
+
+	/**
+	 * A ternary on line 2 of validSource(): the condition has two results, "big" and "small", each a span.
+	 */
+	private array function validDecisions(){
+		return [
+			{
+				kind    : "ternary",
+				line    : 2,
+				reached : 1,
+				arms    : [
+					{ label : "then", hits : 1, measurable : true },
+					{ label : "else", hits : 0, measurable : true }
+				],
+				spans : [
+					{
+						from : { line : 2, column : 14 },
+						to   : { line : 2, column : 19 },
+						hits : 1
+					},
+					{
+						from : { line : 2, column : 22 },
+						to   : { line : 2, column : 29 },
+						hits : 0
+					}
+				]
+			}
+		];
+	}
+
+	/**
+	 * Add one row from a struct, cell by cell: Lucee 5 reads a struct value in queryAddRow( query, struct ) as more than one cell
+	 */
+	private function addRow( required query qry, required struct row ){
+		queryAddRow( arguments.qry );
+		for ( var column in arguments.row ) {
+			querySetCell( arguments.qry, column, arguments.row[ column ] );
+		}
+	}
+
+	/**
+	 * The text of an encoded page with the characters Lucee before 7 writes as numeric references put back
+	 */
+	private string function plainHtml( required string html ){
+		var text = arguments.html;
+		for (
+			var pair in [
+				[ "3a", ":" ],
+				[ "3b", ";" ],
+				[ "2f", "/" ],
+				[ "2c", "," ],
+				[ "3d", "=" ]
+			]
+		) {
+			text = replace(
+				text,
+				"&##x" & pair[ 1 ] & ";",
+				pair[ 2 ],
+				"all"
+			);
+		}
+		return text;
+	}
+
+}
